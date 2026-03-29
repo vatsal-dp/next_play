@@ -181,6 +181,79 @@ function SummaryPanel({
   );
 }
 
+function FiltersBar({
+  searchQuery,
+  onSearchChange,
+  priority,
+  onPriorityChange,
+  assigneeId,
+  onAssigneeChange,
+  labelId,
+  onLabelChange,
+  members,
+  labels,
+}: {
+  searchQuery: string;
+  onSearchChange: (value: string) => void;
+  priority: string;
+  onPriorityChange: (value: string) => void;
+  assigneeId: string;
+  onAssigneeChange: (value: string) => void;
+  labelId: string;
+  onLabelChange: (value: string) => void;
+  members: TeamMember[];
+  labels: LabelTag[];
+}) {
+  return (
+    <section className="filters-bar" aria-label="Task filters">
+      <input
+        className="search-input"
+        value={searchQuery}
+        onChange={(event) => onSearchChange(event.target.value)}
+        placeholder="Search tasks by title..."
+      />
+
+      <select value={priority} onChange={(event) => onPriorityChange(event.target.value)}>
+        <option value="all">All priorities</option>
+        <option value="low">Low</option>
+        <option value="normal">Normal</option>
+        <option value="high">High</option>
+      </select>
+
+      <select value={assigneeId} onChange={(event) => onAssigneeChange(event.target.value)}>
+        <option value="all">All assignees</option>
+        {members.map((member) => (
+          <option key={member.id} value={member.id}>
+            {member.name}
+          </option>
+        ))}
+      </select>
+
+      <select value={labelId} onChange={(event) => onLabelChange(event.target.value)}>
+        <option value="all">All labels</option>
+        {labels.map((label) => (
+          <option key={label.id} value={label.id}>
+            {label.name}
+          </option>
+        ))}
+      </select>
+
+      <button
+        type="button"
+        className="btn ghost"
+        onClick={() => {
+          onSearchChange('');
+          onPriorityChange('all');
+          onAssigneeChange('all');
+          onLabelChange('all');
+        }}
+      >
+        Reset
+      </button>
+    </section>
+  );
+}
+
 function DraggableTaskCard({
   task,
   assignees,
@@ -350,11 +423,10 @@ function ColumnLane({
 
 export function BoardView() {
   const { supabase, user } = useAuth();
-  const { groupedTasks, loading, error, refetch, tasks, createTask, updateTask, moveTaskToStatus } =
-    useBoardTasks({
-      supabase,
-      userId: user?.id ?? null,
-    });
+  const { loading, error, refetch, tasks, createTask, updateTask, moveTaskToStatus } = useBoardTasks({
+    supabase,
+    userId: user?.id ?? null,
+  });
   const {
     members,
     assignmentMap,
@@ -382,17 +454,47 @@ export function BoardView() {
   const [createOpen, setCreateOpen] = useState(false);
   const [editingTask, setEditingTask] = useState<TaskRecord | null>(null);
   const [dragError, setDragError] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [priorityFilter, setPriorityFilter] = useState('all');
+  const [assigneeFilter, setAssigneeFilter] = useState('all');
+  const [labelFilter, setLabelFilter] = useState('all');
 
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
 
-  const inProgressCount = groupedTasks.in_progress?.length ?? 0;
-  const completedCount = groupedTasks.done?.length ?? 0;
+  const filteredTasks = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+
+    return tasks.filter((task) => {
+      const matchesQuery = query.length === 0 || task.title.toLowerCase().includes(query);
+      const matchesPriority = priorityFilter === 'all' || task.priority === priorityFilter;
+      const taskAssignees = assignmentMap[task.id] ?? [];
+      const matchesAssignee = assigneeFilter === 'all' || taskAssignees.includes(assigneeFilter);
+      const taskLabels = taskLabelMap[task.id] ?? [];
+      const matchesLabel = labelFilter === 'all' || taskLabels.includes(labelFilter);
+
+      return matchesQuery && matchesPriority && matchesAssignee && matchesLabel;
+    });
+  }, [searchQuery, tasks, priorityFilter, assignmentMap, assigneeFilter, taskLabelMap, labelFilter]);
+
+  const groupedFilteredTasks = useMemo(() => {
+    const grouped: Record<TaskStatus, TaskRecord[]> = {
+      todo: [],
+      in_progress: [],
+      in_review: [],
+      done: [],
+    };
+    filteredTasks.forEach((task) => grouped[task.status].push(task));
+    return grouped;
+  }, [filteredTasks]);
+
+  const inProgressCount = groupedFilteredTasks.in_progress.length;
+  const completedCount = groupedFilteredTasks.done.length;
 
   const taskIdToStatusMap = useMemo(() => {
     const map = new Map<string, TaskStatus>();
-    tasks.forEach((task) => map.set(task.id, task.status));
+    filteredTasks.forEach((task) => map.set(task.id, task.status));
     return map;
-  }, [tasks]);
+  }, [filteredTasks]);
 
   const handleCreate = async (values: TaskFormValues) => {
     const createResult = await createTask(values);
@@ -465,7 +567,7 @@ export function BoardView() {
 
       <main className="board-layout">
         <SummaryPanel
-          total={tasks.length}
+          total={filteredTasks.length}
           inProgress={inProgressCount}
           completed={completedCount}
           members={members}
@@ -478,25 +580,40 @@ export function BoardView() {
           onCreateLabel={createLabel}
         />
 
-        <DndContext sensors={sensors} onDragEnd={(event) => void handleDragEnd(event)}>
-          <section className="kanban-grid" aria-label="Kanban board">
-            {BOARD_COLUMNS.map((column) => (
-              <ColumnLane
-                key={column.id}
-                status={column.id}
-                title={column.title}
-                tone={column.tone}
-                tasks={groupedTasks[column.id] ?? []}
-                loading={loading}
-                error={error}
-                onRetry={() => void refetch()}
-                onEditTask={setEditingTask}
-                getTaskMembers={getTaskMembers}
-                getTaskLabels={getTaskLabels}
-              />
-            ))}
-          </section>
-        </DndContext>
+        <div className="board-main">
+          <FiltersBar
+            searchQuery={searchQuery}
+            onSearchChange={setSearchQuery}
+            priority={priorityFilter}
+            onPriorityChange={setPriorityFilter}
+            assigneeId={assigneeFilter}
+            onAssigneeChange={setAssigneeFilter}
+            labelId={labelFilter}
+            onLabelChange={setLabelFilter}
+            members={members}
+            labels={labels}
+          />
+
+          <DndContext sensors={sensors} onDragEnd={(event) => void handleDragEnd(event)}>
+            <section className="kanban-grid" aria-label="Kanban board">
+              {BOARD_COLUMNS.map((column) => (
+                <ColumnLane
+                  key={column.id}
+                  status={column.id}
+                  title={column.title}
+                  tone={column.tone}
+                  tasks={groupedFilteredTasks[column.id] ?? []}
+                  loading={loading}
+                  error={error}
+                  onRetry={() => void refetch()}
+                  onEditTask={setEditingTask}
+                  getTaskMembers={getTaskMembers}
+                  getTaskLabels={getTaskLabels}
+                />
+              ))}
+            </section>
+          </DndContext>
+        </div>
       </main>
 
       <div className="fab-wrap">
