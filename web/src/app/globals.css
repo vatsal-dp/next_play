@@ -84,6 +84,10 @@ button {
   gap: 10px;
 }
 
+.auth-ready {
+  align-items: center;
+}
+
 .btn {
   border-radius: 999px;
   padding: 10px 16px;
@@ -100,6 +104,24 @@ button {
   background: rgba(255, 255, 255, 0.66);
   border: 1px solid var(--line-soft);
   color: var(--ink-soft);
+}
+
+.guest-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border-radius: 999px;
+  padding: 7px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  background: rgba(255, 255, 255, 0.66);
+  color: var(--ink-soft);
+  font-size: 0.78rem;
+}
+
+.guest-chip strong {
+  color: var(--ink-strong);
+  font-weight: 700;
+  font-size: 0.8rem;
 }
 
 .board-layout {
@@ -210,6 +232,34 @@ button {
   color: #788a9b;
 }
 
+.state-card {
+  border-radius: var(--card-radius);
+  border: 1px solid rgba(255, 255, 255, 0.88);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.85), rgba(245, 242, 236, 0.8));
+  box-shadow: var(--shadow-soft);
+  padding: 22px;
+  max-width: 640px;
+}
+
+.state-card h2 {
+  margin: 0;
+  font-size: 1.2rem;
+}
+
+.state-card p {
+  margin: 8px 0 0;
+  color: var(--ink-soft);
+}
+
+.state-card.error {
+  border-color: rgba(233, 77, 18, 0.32);
+}
+
+.state-card.error .btn {
+  margin-top: 14px;
+  opacity: 1;
+}
+
 @media (max-width: 1024px) {
   .app-root {
     padding-inline: 16px;
@@ -232,6 +282,7 @@ button {
 
   .header-actions {
     width: 100%;
+    flex-wrap: wrap;
   }
 
   .btn {
