@@ -211,6 +211,17 @@ button {
   font-size: 0.74rem;
 }
 
+.label-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(19, 35, 49, 0.16);
+  background: rgba(255, 255, 255, 0.75);
+  font-size: 0.74rem;
+}
+
 .member-form {
   display: grid;
   gap: 6px;
@@ -379,6 +390,25 @@ button {
   display: flex;
   align-items: center;
   gap: 4px;
+}
+
+.label-strip {
+  margin-top: 6px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.task-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(19, 35, 49, 0.16);
+  background: rgba(255, 255, 255, 0.8);
+  font-size: 0.68rem;
+  color: #4a5d70;
 }
 
 .avatar-dot {

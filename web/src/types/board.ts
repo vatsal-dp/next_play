@@ -22,6 +22,7 @@ export type TaskFormValues = {
   priority: TaskPriority;
   dueDate: string;
   assigneeIds: string[];
+  labelIds: string[];
 };
 
 export type TeamMember = {
@@ -29,5 +30,13 @@ export type TeamMember = {
   user_id: string;
   name: string;
   avatar_color: string;
+  created_at: string;
+};
+
+export type LabelTag = {
+  id: string;
+  user_id: string;
+  name: string;
+  color: string;
   created_at: string;
 };

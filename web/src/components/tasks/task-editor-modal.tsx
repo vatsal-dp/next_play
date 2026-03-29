@@ -2,14 +2,16 @@
 
 import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
 import { BOARD_COLUMNS } from '@/lib/board/config';
-import type { TaskFormValues, TaskPriority, TaskRecord, TeamMember } from '@/types/board';
+import type { LabelTag, TaskFormValues, TaskPriority, TaskRecord, TeamMember } from '@/types/board';
 
 type TaskEditorModalProps = {
   open: boolean;
   mode: 'create' | 'edit';
   task: TaskRecord | null;
   members: TeamMember[];
+  labels: LabelTag[];
   initialAssigneeIds: string[];
+  initialLabelIds: string[];
   onClose: () => void;
   onSave: (values: TaskFormValues) => Promise<string | null>;
 };
@@ -24,6 +26,7 @@ function createInitialValues(task: TaskRecord | null): TaskFormValues {
     priority: task?.priority ?? 'normal',
     dueDate: task?.due_date ?? '',
     assigneeIds: [],
+    labelIds: [],
   };
 }
 
@@ -32,7 +35,9 @@ export function TaskEditorModal({
   mode,
   task,
   members,
+  labels,
   initialAssigneeIds,
+  initialLabelIds,
   onClose,
   onSave,
 }: TaskEditorModalProps) {
@@ -49,13 +54,14 @@ export function TaskEditorModal({
       setValues({
         ...createInitialValues(task),
         assigneeIds: initialAssigneeIds,
+        labelIds: initialLabelIds,
       });
       setError(null);
       setSubmitting(false);
     }, 0);
 
     return () => window.clearTimeout(timer);
-  }, [open, task, initialAssigneeIds]);
+  }, [open, task, initialAssigneeIds, initialLabelIds]);
 
   const modalTitle = useMemo(() => (mode === 'create' ? 'Create task' : 'Edit task'), [mode]);
 
@@ -108,6 +114,22 @@ export function TaskEditorModal({
       return {
         ...previous,
         assigneeIds: Array.from(currentSet),
+      };
+    });
+  };
+
+  const toggleLabel = (labelId: string) => {
+    setValues((previous) => {
+      const currentSet = new Set(previous.labelIds);
+      if (currentSet.has(labelId)) {
+        currentSet.delete(labelId);
+      } else {
+        currentSet.add(labelId);
+      }
+
+      return {
+        ...previous,
+        labelIds: Array.from(currentSet),
       };
     });
   };
@@ -192,6 +214,32 @@ export function TaskEditorModal({
                       />
                       <span className="mini-avatar" style={{ backgroundColor: member.avatar_color }} />
                       <span>{member.name}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            )}
+          </fieldset>
+
+          <fieldset className="assignee-fieldset">
+            <legend>Labels</legend>
+            {labels.length === 0 ? (
+              <p className="assignee-empty">No labels yet. Add labels from the board sidebar.</p>
+            ) : (
+              <div className="assignee-list">
+                {labels.map((label) => {
+                  const checked = values.labelIds.includes(label.id);
+                  return (
+                    <label key={label.id} className="assignee-item">
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => {
+                          toggleLabel(label.id);
+                        }}
+                      />
+                      <span className="mini-avatar" style={{ backgroundColor: label.color }} />
+                      <span>{label.name}</span>
                     </label>
                   );
                 })}
