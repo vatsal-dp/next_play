@@ -18,6 +18,7 @@ type UseBoardTasksResult = {
   groupedTasks: Record<string, TaskRecord[]>;
   createTask: (values: TaskFormValues) => Promise<string | null>;
   updateTask: (taskId: string, values: TaskFormValues) => Promise<string | null>;
+  moveTaskToStatus: (taskId: string, nextStatus: TaskRecord['status']) => Promise<string | null>;
 };
 
 const TASK_SELECT_COLUMNS = 'id,title,description,status,priority,due_date,position,created_at,user_id';
@@ -120,6 +121,54 @@ export function useBoardTasks({ supabase, userId }: UseBoardTasksArgs): UseBoard
     [supabase, userId],
   );
 
+  const moveTaskToStatus = useCallback(
+    async (taskId: string, nextStatus: TaskRecord['status']) => {
+      if (!supabase || !userId) {
+        return 'Guest session unavailable. Please refresh and try again.';
+      }
+
+      const currentTask = tasks.find((task) => task.id === taskId);
+      if (!currentTask) {
+        return 'Task not found.';
+      }
+
+      const targetStatusTasks = tasks.filter(
+        (task) => task.status === nextStatus && task.id !== currentTask.id,
+      );
+      const nextPosition =
+        targetStatusTasks.length > 0
+          ? Math.max(...targetStatusTasks.map((task) => task.position)) + 1
+          : 0;
+
+      const previousTasks = tasks;
+      setTasks((prev) =>
+        prev.map((task) =>
+          task.id === taskId ? { ...task, status: nextStatus, position: nextPosition } : task,
+        ),
+      );
+
+      const { data, error: updateError } = await supabase
+        .from('tasks')
+        .update({
+          status: nextStatus,
+          position: nextPosition,
+        })
+        .eq('id', taskId)
+        .eq('user_id', userId)
+        .select(TASK_SELECT_COLUMNS)
+        .single();
+
+      if (updateError) {
+        setTasks(previousTasks);
+        return updateError.message;
+      }
+
+      setTasks((prev) => prev.map((task) => (task.id === taskId ? (data as TaskRecord) : task)));
+      return null;
+    },
+    [supabase, userId, tasks],
+  );
+
   useEffect(() => {
     const timer = window.setTimeout(() => {
       void fetchTasks();
@@ -153,5 +202,6 @@ export function useBoardTasks({ supabase, userId }: UseBoardTasksArgs): UseBoard
     groupedTasks,
     createTask,
     updateTask,
+    moveTaskToStatus,
   };
 }

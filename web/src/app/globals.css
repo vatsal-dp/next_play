@@ -186,6 +186,12 @@ button {
   display: flex;
   flex-direction: column;
   gap: 10px;
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.column-card[data-over='true'] {
+  border-color: rgba(233, 77, 18, 0.45);
+  box-shadow: 0 0 0 2px rgba(233, 77, 18, 0.16), var(--shadow-soft);
 }
 
 .column-card[data-tone='amber'] {
@@ -255,6 +261,26 @@ button {
   background: rgba(255, 255, 255, 0.92);
   box-shadow: 0 8px 22px rgba(23, 40, 54, 0.08);
   padding: 10px;
+}
+
+.task-top-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.drag-handle {
+  background: rgba(19, 35, 49, 0.1);
+  color: var(--ink-soft);
+  border-radius: 999px;
+  padding: 3px 9px;
+  font-size: 0.72rem;
+  cursor: grab;
+}
+
+.drag-handle:active {
+  cursor: grabbing;
 }
 
 .task-title {
@@ -352,6 +378,21 @@ button {
 .fab-wrap .btn {
   opacity: 1;
   box-shadow: 0 14px 30px rgba(233, 77, 18, 0.35);
+}
+
+.floating-error {
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 35;
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 999px;
+  background: rgba(190, 71, 25, 0.95);
+  color: #fff;
+  font-size: 0.82rem;
+  box-shadow: 0 10px 22px rgba(120, 36, 10, 0.32);
 }
 
 .modal-overlay {
