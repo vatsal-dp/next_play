@@ -535,6 +535,33 @@ button {
   box-shadow: 0 10px 22px rgba(120, 36, 10, 0.32);
 }
 
+.toast-stack {
+  position: fixed;
+  top: 14px;
+  right: 14px;
+  z-index: 50;
+  display: grid;
+  gap: 6px;
+}
+
+.toast-item {
+  margin: 0;
+  padding: 9px 12px;
+  border-radius: 10px;
+  color: #fff;
+  font-size: 0.8rem;
+  box-shadow: 0 8px 22px rgba(12, 24, 36, 0.2);
+  animation: toast-in 180ms ease;
+}
+
+.toast-item.success {
+  background: rgba(38, 141, 102, 0.95);
+}
+
+.toast-item.error {
+  background: rgba(190, 71, 25, 0.95);
+}
+
 .modal-overlay {
   position: fixed;
   inset: 0;
@@ -714,6 +741,17 @@ button {
   }
   to {
     background-position: -200% 0;
+  }
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
   }
 }
 

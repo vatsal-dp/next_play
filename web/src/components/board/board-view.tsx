@@ -19,6 +19,12 @@ import { BOARD_COLUMNS } from '@/lib/board/config';
 import { useAuth } from '@/providers/auth-provider';
 import type { LabelTag, TaskFormValues, TaskRecord, TaskStatus, TeamMember } from '@/types/board';
 
+type Toast = {
+  id: number;
+  kind: 'success' | 'error';
+  message: string;
+};
+
 function SummaryPanel({
   total,
   inProgress,
@@ -31,6 +37,7 @@ function SummaryPanel({
   labelsError,
   onCreateMember,
   onCreateLabel,
+  onNotify,
 }: {
   total: number;
   inProgress: number;
@@ -43,6 +50,7 @@ function SummaryPanel({
   labelsError: string | null;
   onCreateMember: (name: string, color: string) => Promise<string | null>;
   onCreateLabel: (name: string, color: string) => Promise<string | null>;
+  onNotify: (kind: Toast['kind'], message: string) => void;
 }) {
   const [name, setName] = useState('');
   const [color, setColor] = useState('#2ea67a');
@@ -71,6 +79,7 @@ function SummaryPanel({
     setName('');
     setMemberError(null);
     setMemberSubmitting(false);
+    onNotify('success', 'Team member added.');
   };
 
   const handleLabelSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -91,6 +100,7 @@ function SummaryPanel({
     setLabelName('');
     setLabelError(null);
     setLabelSubmitting(false);
+    onNotify('success', 'Label added.');
   };
 
   return (
@@ -347,6 +357,7 @@ function ColumnLane({
   onEditTask,
   getTaskMembers,
   getTaskLabels,
+  hasActiveFilters,
 }: {
   status: TaskStatus;
   title: string;
@@ -358,6 +369,7 @@ function ColumnLane({
   onEditTask: (task: TaskRecord) => void;
   getTaskMembers: (taskId: string) => TeamMember[];
   getTaskLabels: (taskId: string) => LabelTag[];
+  hasActiveFilters: boolean;
 }) {
   const droppableId = `column:${status}`;
   const { isOver, setNodeRef } = useDroppable({
@@ -399,8 +411,12 @@ function ColumnLane({
 
       {!loading && !error && tasks.length === 0 ? (
         <div className="empty-dropzone" role="status">
-          <p>No tasks yet</p>
-          <small>Cards will appear here after creation.</small>
+          <p>{hasActiveFilters ? 'No matching tasks' : 'No tasks yet'}</p>
+          <small>
+            {hasActiveFilters
+              ? 'Try adjusting your filters to broaden results.'
+              : 'Cards will appear here after creation.'}
+          </small>
         </div>
       ) : null}
 
@@ -453,7 +469,7 @@ export function BoardView() {
   });
   const [createOpen, setCreateOpen] = useState(false);
   const [editingTask, setEditingTask] = useState<TaskRecord | null>(null);
-  const [dragError, setDragError] = useState<string | null>(null);
+  const [toasts, setToasts] = useState<Toast[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [priorityFilter, setPriorityFilter] = useState('all');
   const [assigneeFilter, setAssigneeFilter] = useState('all');
@@ -489,6 +505,19 @@ export function BoardView() {
 
   const inProgressCount = groupedFilteredTasks.in_progress.length;
   const completedCount = groupedFilteredTasks.done.length;
+  const hasActiveFilters =
+    searchQuery.trim().length > 0 ||
+    priorityFilter !== 'all' ||
+    assigneeFilter !== 'all' ||
+    labelFilter !== 'all';
+
+  const addToast = (kind: Toast['kind'], message: string) => {
+    const toastId = Date.now() + Math.floor(Math.random() * 1000);
+    setToasts((prev) => [...prev, { id: toastId, kind, message }]);
+    window.setTimeout(() => {
+      setToasts((prev) => prev.filter((toast) => toast.id !== toastId));
+    }, 2600);
+  };
 
   const taskIdToStatusMap = useMemo(() => {
     const map = new Map<string, TaskStatus>();
@@ -507,7 +536,12 @@ export function BoardView() {
       return assignError;
     }
 
-    return setTaskLabels(createResult.task.id, values.labelIds);
+    const labelError = await setTaskLabels(createResult.task.id, values.labelIds);
+    if (!labelError) {
+      addToast('success', 'Task created.');
+    }
+
+    return labelError;
   };
 
   const handleEdit = async (values: TaskFormValues) => {
@@ -525,7 +559,12 @@ export function BoardView() {
       return assignError;
     }
 
-    return setTaskLabels(editingTask.id, values.labelIds);
+    const labelError = await setTaskLabels(editingTask.id, values.labelIds);
+    if (!labelError) {
+      addToast('success', 'Task updated.');
+    }
+
+    return labelError;
   };
 
   const handleDragEnd = async (event: DragEndEvent) => {
@@ -554,16 +593,25 @@ export function BoardView() {
       return;
     }
 
-    setDragError(null);
     const moveError = await moveTaskToStatus(activeTaskId, nextStatus);
     if (moveError) {
-      setDragError(moveError);
+      addToast('error', moveError);
+    } else {
+      addToast('success', 'Task moved.');
     }
   };
 
   return (
     <>
-      {dragError ? <p className="floating-error">{dragError}</p> : null}
+      {toasts.length > 0 ? (
+        <div className="toast-stack" role="status" aria-live="polite">
+          {toasts.map((toast) => (
+            <p key={toast.id} className={`toast-item ${toast.kind}`}>
+              {toast.message}
+            </p>
+          ))}
+        </div>
+      ) : null}
 
       <main className="board-layout">
         <SummaryPanel
@@ -578,6 +626,7 @@ export function BoardView() {
           labelsError={labelsError}
           onCreateMember={createMember}
           onCreateLabel={createLabel}
+          onNotify={addToast}
         />
 
         <div className="board-main">
@@ -604,13 +653,14 @@ export function BoardView() {
                   tone={column.tone}
                   tasks={groupedFilteredTasks[column.id] ?? []}
                   loading={loading}
-                  error={error}
-                  onRetry={() => void refetch()}
-                  onEditTask={setEditingTask}
-                  getTaskMembers={getTaskMembers}
-                  getTaskLabels={getTaskLabels}
-                />
-              ))}
+                error={error}
+                onRetry={() => void refetch()}
+                onEditTask={setEditingTask}
+                getTaskMembers={getTaskMembers}
+                getTaskLabels={getTaskLabels}
+                hasActiveFilters={hasActiveFilters}
+              />
+            ))}
             </section>
           </DndContext>
         </div>
