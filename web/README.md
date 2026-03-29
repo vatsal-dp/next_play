@@ -1,36 +1,81 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# NextPlay Task Command Board
 
-## Getting Started
+A polished Kanban-style task board built for the Next Play Games software development assessment.
 
-First, run the development server:
+## Live stack
+- Next.js (App Router) + TypeScript
+- Supabase (anonymous auth + Postgres + RLS)
+- dnd-kit for drag-and-drop interactions
 
+## Core requirements covered
+- Guest session auto-bootstrap with Supabase anonymous auth
+- User-scoped data with strict `auth.uid()` RLS policies
+- Required columns: To Do, In Progress, In Review, Done
+- Task create/edit + drag-and-drop status movement
+- Supabase persistence for tasks, assignees, labels
+- Search and filters (priority, assignee, label)
+- Responsive UI + loading/empty/error states
+
+## Advanced features implemented
+- Team members CRUD
+- Multi-assignee tasks
+- Custom labels + task-label mapping
+- Filter/search controls
+- Board summary metrics
+
+## Local setup
+1. Install dependencies:
+```bash
+npm install
+```
+2. Configure environment variables in `.env.local`:
+```bash
+NEXT_PUBLIC_SUPABASE_URL=...
+NEXT_PUBLIC_SUPABASE_ANON_KEY=...
+```
+3. Start dev server:
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+```
+4. Open [http://localhost:3000](http://localhost:3000)
+
+## Quality commands
+```bash
+npm run lint
+npm run typecheck
+npm run test
+npm run build
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Database schema and policies
+- Full SQL schema: [`docs/schema.sql`](./docs/schema.sql)
+- Includes:
+  - `tasks`
+  - `team_members`
+  - `labels`
+  - `task_assignees`
+  - `task_labels`
+  - RLS policies for all tables
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Deployment
+- Deployment instructions: [`docs/deployment.md`](./docs/deployment.md)
+- Vercel config: [`vercel.json`](./vercel.json)
+- Set Vercel root directory to `web`
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Security notes
+- Frontend uses **only** Supabase public anon key.
+- Supabase service role key is never used client-side.
+- RLS enforces per-user read/write isolation.
 
-## Learn More
+## Architecture + walkthrough docs
+- Architecture notes: [`docs/architecture.md`](./docs/architecture.md)
+- Demo checklist: [`docs/demo-checklist.md`](./docs/demo-checklist.md)
+- Submission notes: [`docs/submission-notes.md`](./docs/submission-notes.md)
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Tradeoffs and future improvements
+- Added test coverage for filter logic, optimistic board actions, and ownership rules.
+- Current DnD implementation focuses on cross-column status movement, not fine-grained reordering.
+- With more time:
+  1. Add activity log timeline and comment threads
+  2. Add realtime sync subscriptions for multi-tab updates
+  3. Expand integration tests around Supabase mutations and UI workflows
