@@ -85,3 +85,44 @@ create trigger set_labels_updated_at
 before update on public.labels
 for each row
 execute function public.handle_updated_at();
+
+alter table public.tasks enable row level security;
+alter table public.team_members enable row level security;
+alter table public.labels enable row level security;
+alter table public.task_assignees enable row level security;
+alter table public.task_labels enable row level security;
+
+drop policy if exists tasks_user_policy on public.tasks;
+create policy tasks_user_policy
+on public.tasks
+for all
+using (auth.uid() = user_id)
+with check (auth.uid() = user_id);
+
+drop policy if exists team_members_user_policy on public.team_members;
+create policy team_members_user_policy
+on public.team_members
+for all
+using (auth.uid() = user_id)
+with check (auth.uid() = user_id);
+
+drop policy if exists labels_user_policy on public.labels;
+create policy labels_user_policy
+on public.labels
+for all
+using (auth.uid() = user_id)
+with check (auth.uid() = user_id);
+
+drop policy if exists task_assignees_user_policy on public.task_assignees;
+create policy task_assignees_user_policy
+on public.task_assignees
+for all
+using (auth.uid() = user_id)
+with check (auth.uid() = user_id);
+
+drop policy if exists task_labels_user_policy on public.task_labels;
+create policy task_labels_user_policy
+on public.task_labels
+for all
+using (auth.uid() = user_id)
+with check (auth.uid() = user_id);
