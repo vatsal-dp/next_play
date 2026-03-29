@@ -1,0 +1,160 @@
+'use client';
+
+import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
+import { BOARD_COLUMNS } from '@/lib/board/config';
+import type { TaskFormValues, TaskPriority, TaskRecord } from '@/types/board';
+
+type TaskEditorModalProps = {
+  open: boolean;
+  mode: 'create' | 'edit';
+  task: TaskRecord | null;
+  onClose: () => void;
+  onSave: (values: TaskFormValues) => Promise<string | null>;
+};
+
+const PRIORITY_OPTIONS: TaskPriority[] = ['low', 'normal', 'high'];
+
+function createInitialValues(task: TaskRecord | null): TaskFormValues {
+  return {
+    title: task?.title ?? '',
+    description: task?.description ?? '',
+    status: task?.status ?? 'todo',
+    priority: task?.priority ?? 'normal',
+    dueDate: task?.due_date ?? '',
+  };
+}
+
+export function TaskEditorModal({ open, mode, task, onClose, onSave }: TaskEditorModalProps) {
+  const [values, setValues] = useState<TaskFormValues>(createInitialValues(task));
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+
+    const timer = window.setTimeout(() => {
+      setValues(createInitialValues(task));
+      setError(null);
+      setSubmitting(false);
+    }, 0);
+
+    return () => window.clearTimeout(timer);
+  }, [open, task]);
+
+  const modalTitle = useMemo(() => (mode === 'create' ? 'Create task' : 'Edit task'), [mode]);
+
+  if (!open) {
+    return null;
+  }
+
+  const handleFieldChange =
+    (key: keyof TaskFormValues) => (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
+      setValues((previous) => ({ ...previous, [key]: event.target.value }));
+    };
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+
+    const title = values.title.trim();
+    if (!title) {
+      setError('Task title is required.');
+      return;
+    }
+
+    if (title.length > 120) {
+      setError('Task title must be 120 characters or less.');
+      return;
+    }
+
+    setSubmitting(true);
+    setError(null);
+
+    const saveError = await onSave({ ...values, title });
+    if (saveError) {
+      setError(saveError);
+      setSubmitting(false);
+      return;
+    }
+
+    setSubmitting(false);
+    onClose();
+  };
+
+  return (
+    <div className="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="task-editor-title">
+      <div className="modal-card">
+        <div className="modal-head">
+          <h2 id="task-editor-title">{modalTitle}</h2>
+          <button type="button" className="modal-close" onClick={onClose} disabled={submitting}>
+            Close
+          </button>
+        </div>
+
+        <form className="modal-form" onSubmit={handleSubmit}>
+          <label>
+            Title
+            <input
+              value={values.title}
+              onChange={handleFieldChange('title')}
+              maxLength={120}
+              placeholder="Write task title"
+              required
+            />
+          </label>
+
+          <label>
+            Description
+            <textarea
+              value={values.description}
+              onChange={handleFieldChange('description')}
+              rows={3}
+              placeholder="Optional details"
+            />
+          </label>
+
+          <div className="modal-grid">
+            <label>
+              Priority
+              <select value={values.priority} onChange={handleFieldChange('priority')}>
+                {PRIORITY_OPTIONS.map((priority) => (
+                  <option key={priority} value={priority}>
+                    {priority}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label>
+              Due date
+              <input type="date" value={values.dueDate} onChange={handleFieldChange('dueDate')} />
+            </label>
+          </div>
+
+          <label>
+            Status
+            <select value={values.status} onChange={handleFieldChange('status')}>
+              {BOARD_COLUMNS.map((column) => (
+                <option key={column.id} value={column.id}>
+                  {column.title}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          {error ? <p className="modal-error">{error}</p> : null}
+
+          <div className="modal-actions">
+            <button type="button" className="btn ghost" onClick={onClose} disabled={submitting}>
+              Cancel
+            </button>
+            <button type="submit" className="btn primary" disabled={submitting}>
+              {submitting ? 'Saving...' : mode === 'create' ? 'Create task' : 'Save changes'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}

@@ -278,6 +278,24 @@ button {
   color: #6b7f91;
 }
 
+.task-actions {
+  margin-top: 8px;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.text-btn {
+  background: transparent;
+  color: var(--ink-soft);
+  border-bottom: 1px solid transparent;
+  cursor: pointer;
+  padding: 0;
+}
+
+.text-btn:hover {
+  border-bottom-color: var(--ink-soft);
+}
+
 .priority-chip {
   border-radius: 999px;
   padding: 2px 7px;
@@ -322,6 +340,103 @@ button {
 .retry {
   margin-top: 10px;
   opacity: 1;
+}
+
+.fab-wrap {
+  position: fixed;
+  right: 22px;
+  bottom: 22px;
+  z-index: 20;
+}
+
+.fab-wrap .btn {
+  opacity: 1;
+  box-shadow: 0 14px 30px rgba(233, 77, 18, 0.35);
+}
+
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(10, 18, 27, 0.42);
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  z-index: 40;
+}
+
+.modal-card {
+  width: min(580px, 100%);
+  border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  background: linear-gradient(180deg, #fff, #f4efe6);
+  box-shadow: 0 20px 60px rgba(12, 24, 36, 0.22);
+  padding: 16px;
+}
+
+.modal-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+}
+
+.modal-head h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.modal-close {
+  background: rgba(19, 35, 49, 0.1);
+  color: var(--ink-soft);
+  border-radius: 999px;
+  padding: 6px 10px;
+  cursor: pointer;
+}
+
+.modal-form {
+  margin-top: 14px;
+  display: grid;
+  gap: 10px;
+}
+
+.modal-form label {
+  display: grid;
+  gap: 6px;
+  font-size: 0.84rem;
+  color: var(--ink-soft);
+}
+
+.modal-form input,
+.modal-form textarea,
+.modal-form select {
+  border-radius: 10px;
+  border: 1px solid rgba(19, 35, 49, 0.2);
+  padding: 10px;
+  font: inherit;
+  color: var(--ink-strong);
+  background: rgba(255, 255, 255, 0.9);
+}
+
+.modal-form textarea {
+  resize: vertical;
+}
+
+.modal-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.modal-error {
+  margin: 0;
+  color: #be4719;
+  font-size: 0.82rem;
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
 }
 
 .state-card {
@@ -392,6 +507,20 @@ button {
   }
 
   .kanban-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .fab-wrap {
+    right: 14px;
+    left: 14px;
+    bottom: 12px;
+  }
+
+  .fab-wrap .btn {
+    width: 100%;
+  }
+
+  .modal-grid {
     grid-template-columns: 1fr;
   }
 }

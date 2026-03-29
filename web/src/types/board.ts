@@ -14,3 +14,11 @@ export type TaskRecord = {
   created_at: string;
   user_id: string;
 };
+
+export type TaskFormValues = {
+  title: string;
+  description: string;
+  status: TaskStatus;
+  priority: TaskPriority;
+  dueDate: string;
+};

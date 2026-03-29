@@ -18,9 +18,6 @@ export default function Home() {
           <button type="button" className="btn ghost" disabled>
             Filters
           </button>
-          <button type="button" className="btn primary" disabled>
-            + New Task
-          </button>
         </div>
       </header>
 
