@@ -21,4 +21,13 @@ export type TaskFormValues = {
   status: TaskStatus;
   priority: TaskPriority;
   dueDate: string;
+  assigneeIds: string[];
+};
+
+export type TeamMember = {
+  id: string;
+  user_id: string;
+  name: string;
+  avatar_color: string;
+  created_at: string;
 };

@@ -10,22 +10,56 @@ import {
   type DragEndEvent,
 } from '@dnd-kit/core';
 import { CSS } from '@dnd-kit/utilities';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import { TaskEditorModal } from '@/components/tasks/task-editor-modal';
 import { useBoardTasks } from '@/hooks/use-board-tasks';
+import { useTeamMembers } from '@/hooks/use-team-members';
 import { BOARD_COLUMNS } from '@/lib/board/config';
 import { useAuth } from '@/providers/auth-provider';
-import type { TaskFormValues, TaskRecord, TaskStatus } from '@/types/board';
+import type { TaskFormValues, TaskRecord, TaskStatus, TeamMember } from '@/types/board';
 
 function SummaryPanel({
   total,
   inProgress,
   completed,
+  members,
+  teamLoading,
+  teamError,
+  onCreateMember,
 }: {
   total: number;
   inProgress: number;
   completed: number;
+  members: TeamMember[];
+  teamLoading: boolean;
+  teamError: string | null;
+  onCreateMember: (name: string, color: string) => Promise<string | null>;
 }) {
+  const [name, setName] = useState('');
+  const [color, setColor] = useState('#2ea67a');
+  const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!name.trim()) {
+      setError('Member name is required.');
+      return;
+    }
+
+    setSubmitting(true);
+    const createError = await onCreateMember(name, color);
+    if (createError) {
+      setError(createError);
+      setSubmitting(false);
+      return;
+    }
+
+    setError(null);
+    setName('');
+    setSubmitting(false);
+  };
+
   return (
     <aside className="sidebar-card" aria-label="Board summary">
       <h2>Overview</h2>
@@ -44,11 +78,52 @@ function SummaryPanel({
         </li>
       </ul>
       <p>Loaded from Supabase with user-scoped queries for your guest session.</p>
+
+      <div className="team-panel">
+        <h3>Team members</h3>
+        {teamError ? <p className="team-error">{teamError}</p> : null}
+        {teamLoading ? <p className="team-hint">Loading team...</p> : null}
+        {!teamLoading && members.length === 0 ? <p className="team-hint">No members yet.</p> : null}
+        {members.length > 0 ? (
+          <div className="member-list">
+            {members.map((member) => (
+              <span key={member.id} className="member-pill">
+                <span className="mini-avatar" style={{ backgroundColor: member.avatar_color }} />
+                {member.name}
+              </span>
+            ))}
+          </div>
+        ) : null}
+
+        <form className="member-form" onSubmit={(event) => void handleSubmit(event)}>
+          <input
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            placeholder="Add member"
+            maxLength={40}
+          />
+          <div className="member-form-row">
+            <input type="color" value={color} onChange={(event) => setColor(event.target.value)} />
+            <button type="submit" className="btn ghost" disabled={submitting}>
+              {submitting ? 'Adding...' : 'Add'}
+            </button>
+          </div>
+        </form>
+        {error ? <p className="team-error">{error}</p> : null}
+      </div>
     </aside>
   );
 }
 
-function DraggableTaskCard({ task, onEdit }: { task: TaskRecord; onEdit: (task: TaskRecord) => void }) {
+function DraggableTaskCard({
+  task,
+  assignees,
+  onEdit,
+}: {
+  task: TaskRecord;
+  assignees: TeamMember[];
+  onEdit: (task: TaskRecord) => void;
+}) {
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
     id: task.id,
     data: {
@@ -75,6 +150,16 @@ function DraggableTaskCard({ task, onEdit }: { task: TaskRecord; onEdit: (task: 
       </div>
 
       {task.description ? <p className="task-description">{task.description}</p> : null}
+
+      {assignees.length > 0 ? (
+        <div className="assignee-strip">
+          {assignees.map((member) => (
+            <span key={member.id} className="avatar-dot" style={{ backgroundColor: member.avatar_color }} title={member.name}>
+              {member.name.slice(0, 1).toUpperCase()}
+            </span>
+          ))}
+        </div>
+      ) : null}
 
       <div className="task-meta">
         <span className={`priority-chip ${task.priority}`}>{task.priority}</span>
@@ -103,6 +188,7 @@ function ColumnLane({
   error,
   onRetry,
   onEditTask,
+  getTaskMembers,
 }: {
   status: TaskStatus;
   title: string;
@@ -112,6 +198,7 @@ function ColumnLane({
   error: string | null;
   onRetry: () => void;
   onEditTask: (task: TaskRecord) => void;
+  getTaskMembers: (taskId: string) => TeamMember[];
 }) {
   const droppableId = `column:${status}`;
   const { isOver, setNodeRef } = useDroppable({
@@ -161,7 +248,12 @@ function ColumnLane({
       {!loading && !error && tasks.length > 0 ? (
         <div className="column-stack">
           {tasks.map((task) => (
-            <DraggableTaskCard key={task.id} task={task} onEdit={onEditTask} />
+            <DraggableTaskCard
+              key={task.id}
+              task={task}
+              assignees={getTaskMembers(task.id)}
+              onEdit={onEditTask}
+            />
           ))}
         </div>
       ) : null}
@@ -176,6 +268,18 @@ export function BoardView() {
       supabase,
       userId: user?.id ?? null,
     });
+  const {
+    members,
+    assignmentMap,
+    loading: teamLoading,
+    error: teamError,
+    createMember,
+    setTaskAssignees,
+    getTaskMembers,
+  } = useTeamMembers({
+    supabase,
+    userId: user?.id ?? null,
+  });
   const [createOpen, setCreateOpen] = useState(false);
   const [editingTask, setEditingTask] = useState<TaskRecord | null>(null);
   const [dragError, setDragError] = useState<string | null>(null);
@@ -191,14 +295,27 @@ export function BoardView() {
     return map;
   }, [tasks]);
 
-  const handleCreate = async (values: TaskFormValues) => createTask(values);
+  const handleCreate = async (values: TaskFormValues) => {
+    const createResult = await createTask(values);
+    if (createResult.error || !createResult.task) {
+      return createResult.error ?? 'Task could not be created.';
+    }
+
+    const assignError = await setTaskAssignees(createResult.task.id, values.assigneeIds);
+    return assignError;
+  };
 
   const handleEdit = async (values: TaskFormValues) => {
     if (!editingTask) {
       return 'Task was not selected.';
     }
 
-    return updateTask(editingTask.id, values);
+    const updateResult = await updateTask(editingTask.id, values);
+    if (updateResult.error) {
+      return updateResult.error;
+    }
+
+    return setTaskAssignees(editingTask.id, values.assigneeIds);
   };
 
   const handleDragEnd = async (event: DragEndEvent) => {
@@ -239,7 +356,15 @@ export function BoardView() {
       {dragError ? <p className="floating-error">{dragError}</p> : null}
 
       <main className="board-layout">
-        <SummaryPanel total={tasks.length} inProgress={inProgressCount} completed={completedCount} />
+        <SummaryPanel
+          total={tasks.length}
+          inProgress={inProgressCount}
+          completed={completedCount}
+          members={members}
+          teamLoading={teamLoading}
+          teamError={teamError}
+          onCreateMember={createMember}
+        />
 
         <DndContext sensors={sensors} onDragEnd={(event) => void handleDragEnd(event)}>
           <section className="kanban-grid" aria-label="Kanban board">
@@ -254,6 +379,7 @@ export function BoardView() {
                 error={error}
                 onRetry={() => void refetch()}
                 onEditTask={setEditingTask}
+                getTaskMembers={getTaskMembers}
               />
             ))}
           </section>
@@ -270,6 +396,8 @@ export function BoardView() {
         open={createOpen}
         mode="create"
         task={null}
+        members={members}
+        initialAssigneeIds={[]}
         onClose={() => setCreateOpen(false)}
         onSave={handleCreate}
       />
@@ -277,6 +405,8 @@ export function BoardView() {
         open={Boolean(editingTask)}
         mode="edit"
         task={editingTask}
+        members={members}
+        initialAssigneeIds={editingTask ? assignmentMap[editingTask.id] ?? [] : []}
         onClose={() => setEditingTask(null)}
         onSave={handleEdit}
       />

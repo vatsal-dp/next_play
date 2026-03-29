@@ -16,8 +16,11 @@ type UseBoardTasksResult = {
   error: string | null;
   refetch: () => Promise<void>;
   groupedTasks: Record<string, TaskRecord[]>;
-  createTask: (values: TaskFormValues) => Promise<string | null>;
-  updateTask: (taskId: string, values: TaskFormValues) => Promise<string | null>;
+  createTask: (values: TaskFormValues) => Promise<{ task: TaskRecord | null; error: string | null }>;
+  updateTask: (
+    taskId: string,
+    values: TaskFormValues,
+  ) => Promise<{ task: TaskRecord | null; error: string | null }>;
   moveTaskToStatus: (taskId: string, nextStatus: TaskRecord['status']) => Promise<string | null>;
 };
 
@@ -57,7 +60,10 @@ export function useBoardTasks({ supabase, userId }: UseBoardTasksArgs): UseBoard
   const createTask = useCallback(
     async (values: TaskFormValues) => {
       if (!supabase || !userId) {
-        return 'Guest session unavailable. Please refresh and try again.';
+        return {
+          task: null,
+          error: 'Guest session unavailable. Please refresh and try again.',
+        };
       }
 
       const todoTasks = tasks.filter((task) => task.status === 'todo');
@@ -80,11 +86,18 @@ export function useBoardTasks({ supabase, userId }: UseBoardTasksArgs): UseBoard
         .single();
 
       if (insertError) {
-        return insertError.message;
+        return {
+          task: null,
+          error: insertError.message,
+        };
       }
 
-      setTasks((prev) => [data as TaskRecord, ...prev]);
-      return null;
+      const createdTask = data as TaskRecord;
+      setTasks((prev) => [createdTask, ...prev]);
+      return {
+        task: createdTask,
+        error: null,
+      };
     },
     [supabase, userId, tasks],
   );
@@ -92,7 +105,10 @@ export function useBoardTasks({ supabase, userId }: UseBoardTasksArgs): UseBoard
   const updateTask = useCallback(
     async (taskId: string, values: TaskFormValues) => {
       if (!supabase || !userId) {
-        return 'Guest session unavailable. Please refresh and try again.';
+        return {
+          task: null,
+          error: 'Guest session unavailable. Please refresh and try again.',
+        };
       }
 
       const updatePayload = {
@@ -112,11 +128,18 @@ export function useBoardTasks({ supabase, userId }: UseBoardTasksArgs): UseBoard
         .single();
 
       if (updateError) {
-        return updateError.message;
+        return {
+          task: null,
+          error: updateError.message,
+        };
       }
 
-      setTasks((prev) => prev.map((task) => (task.id === taskId ? (data as TaskRecord) : task)));
-      return null;
+      const updatedTask = data as TaskRecord;
+      setTasks((prev) => prev.map((task) => (task.id === taskId ? updatedTask : task)));
+      return {
+        task: updatedTask,
+        error: null,
+      };
     },
     [supabase, userId],
   );

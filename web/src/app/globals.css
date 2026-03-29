@@ -170,6 +170,76 @@ button {
   font-size: 0.85rem;
 }
 
+.team-panel {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(19, 35, 49, 0.1);
+  display: grid;
+  gap: 8px;
+}
+
+.team-panel h3 {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.team-hint {
+  margin: 0;
+  color: #6f8293;
+  font-size: 0.78rem;
+}
+
+.team-error {
+  margin: 0;
+  color: #be4719;
+  font-size: 0.78rem;
+}
+
+.member-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.member-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(19, 35, 49, 0.08);
+  font-size: 0.74rem;
+}
+
+.member-form {
+  display: grid;
+  gap: 6px;
+}
+
+.member-form input[type='text'],
+.member-form input:not([type]) {
+  border-radius: 8px;
+  border: 1px solid rgba(19, 35, 49, 0.2);
+  padding: 8px;
+  font: inherit;
+  background: rgba(255, 255, 255, 0.85);
+}
+
+.member-form-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.member-form-row input[type='color'] {
+  width: 38px;
+  height: 30px;
+  padding: 0;
+  border-radius: 8px;
+  border: 1px solid rgba(19, 35, 49, 0.2);
+  background: transparent;
+}
+
 .kanban-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(210px, 1fr));
@@ -302,6 +372,25 @@ button {
   margin-top: 10px;
   font-size: 0.76rem;
   color: #6b7f91;
+}
+
+.assignee-strip {
+  margin-top: 8px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.avatar-dot {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  display: inline-grid;
+  place-items: center;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.85);
 }
 
 .task-actions {
@@ -478,6 +567,44 @@ button {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
+}
+
+.assignee-fieldset {
+  margin: 0;
+  padding: 8px;
+  border: 1px solid rgba(19, 35, 49, 0.15);
+  border-radius: 10px;
+}
+
+.assignee-fieldset legend {
+  font-size: 0.76rem;
+  color: var(--ink-soft);
+  padding-inline: 4px;
+}
+
+.assignee-empty {
+  margin: 0;
+  color: #6f8293;
+  font-size: 0.78rem;
+}
+
+.assignee-list {
+  display: grid;
+  gap: 6px;
+}
+
+.assignee-item {
+  display: flex !important;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-soft);
+}
+
+.mini-avatar {
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  display: inline-block;
 }
 
 .state-card {

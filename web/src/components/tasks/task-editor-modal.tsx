@@ -2,12 +2,14 @@
 
 import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from 'react';
 import { BOARD_COLUMNS } from '@/lib/board/config';
-import type { TaskFormValues, TaskPriority, TaskRecord } from '@/types/board';
+import type { TaskFormValues, TaskPriority, TaskRecord, TeamMember } from '@/types/board';
 
 type TaskEditorModalProps = {
   open: boolean;
   mode: 'create' | 'edit';
   task: TaskRecord | null;
+  members: TeamMember[];
+  initialAssigneeIds: string[];
   onClose: () => void;
   onSave: (values: TaskFormValues) => Promise<string | null>;
 };
@@ -21,10 +23,19 @@ function createInitialValues(task: TaskRecord | null): TaskFormValues {
     status: task?.status ?? 'todo',
     priority: task?.priority ?? 'normal',
     dueDate: task?.due_date ?? '',
+    assigneeIds: [],
   };
 }
 
-export function TaskEditorModal({ open, mode, task, onClose, onSave }: TaskEditorModalProps) {
+export function TaskEditorModal({
+  open,
+  mode,
+  task,
+  members,
+  initialAssigneeIds,
+  onClose,
+  onSave,
+}: TaskEditorModalProps) {
   const [values, setValues] = useState<TaskFormValues>(createInitialValues(task));
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -35,13 +46,16 @@ export function TaskEditorModal({ open, mode, task, onClose, onSave }: TaskEdito
     }
 
     const timer = window.setTimeout(() => {
-      setValues(createInitialValues(task));
+      setValues({
+        ...createInitialValues(task),
+        assigneeIds: initialAssigneeIds,
+      });
       setError(null);
       setSubmitting(false);
     }, 0);
 
     return () => window.clearTimeout(timer);
-  }, [open, task]);
+  }, [open, task, initialAssigneeIds]);
 
   const modalTitle = useMemo(() => (mode === 'create' ? 'Create task' : 'Edit task'), [mode]);
 
@@ -80,6 +94,22 @@ export function TaskEditorModal({ open, mode, task, onClose, onSave }: TaskEdito
 
     setSubmitting(false);
     onClose();
+  };
+
+  const toggleAssignee = (memberId: string) => {
+    setValues((previous) => {
+      const currentSet = new Set(previous.assigneeIds);
+      if (currentSet.has(memberId)) {
+        currentSet.delete(memberId);
+      } else {
+        currentSet.add(memberId);
+      }
+
+      return {
+        ...previous,
+        assigneeIds: Array.from(currentSet),
+      };
+    });
   };
 
   return (
@@ -142,6 +172,32 @@ export function TaskEditorModal({ open, mode, task, onClose, onSave }: TaskEdito
               ))}
             </select>
           </label>
+
+          <fieldset className="assignee-fieldset">
+            <legend>Assignees</legend>
+            {members.length === 0 ? (
+              <p className="assignee-empty">No team members yet. Add members from the board sidebar.</p>
+            ) : (
+              <div className="assignee-list">
+                {members.map((member) => {
+                  const checked = values.assigneeIds.includes(member.id);
+                  return (
+                    <label key={member.id} className="assignee-item">
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => {
+                          toggleAssignee(member.id);
+                        }}
+                      />
+                      <span className="mini-avatar" style={{ backgroundColor: member.avatar_color }} />
+                      <span>{member.name}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            )}
+          </fieldset>
 
           {error ? <p className="modal-error">{error}</p> : null}
 
