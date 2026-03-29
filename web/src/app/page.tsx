@@ -1,65 +1,68 @@
-import Image from "next/image";
-import styles from "./page.module.css";
+const INITIAL_COLUMNS = [
+  { id: 'todo', title: 'To Do' },
+  { id: 'in_progress', title: 'In Progress' },
+  { id: 'in_review', title: 'In Review' },
+  { id: 'done', title: 'Done' },
+] as const;
 
 export default function Home() {
   return (
-    <div className={styles.page}>
-      <main className={styles.main}>
-        <Image
-          className={styles.logo}
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className={styles.intro}>
-          <h1>To get started, edit the page.tsx file.</h1>
+    <div className="app-root">
+      <div className="ambient-glow" aria-hidden="true" />
+
+      <header className="app-header">
+        <div>
+          <p className="eyebrow">Next Play Games Assessment</p>
+          <h1>Task Command Board</h1>
+        </div>
+
+        <div className="header-actions">
+          <button type="button" className="btn ghost" disabled>
+            Filters
+          </button>
+          <button type="button" className="btn primary" disabled>
+            + New Task
+          </button>
+        </div>
+      </header>
+
+      <main className="board-layout">
+        <aside className="sidebar-card" aria-label="Board summary">
+          <h2>Overview</h2>
+          <ul>
+            <li>
+              <span>Total tasks</span>
+              <strong>0</strong>
+            </li>
+            <li>
+              <span>In progress</span>
+              <strong>0</strong>
+            </li>
+            <li>
+              <span>Completed</span>
+              <strong>0</strong>
+            </li>
+          </ul>
           <p>
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Learning
-            </a>{" "}
-            center.
+            This shell establishes the design system and structure for the full drag-and-drop board.
           </p>
-        </div>
-        <div className={styles.ctas}>
-          <a
-            className={styles.primary}
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className={styles.logo}
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className={styles.secondary}
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
+        </aside>
+
+        <section className="kanban-grid" aria-label="Kanban board">
+          {INITIAL_COLUMNS.map((column) => (
+            <article key={column.id} className="column-card" aria-label={`${column.title} column`}>
+              <div className="column-head">
+                <h3>{column.title}</h3>
+                <span className="pill">0</span>
+              </div>
+
+              <div className="empty-dropzone" role="status">
+                <p>No tasks yet</p>
+                <small>Cards will appear here after creation.</small>
+              </div>
+            </article>
+          ))}
+        </section>
       </main>
     </div>
   );
