@@ -188,6 +188,18 @@ button {
   gap: 10px;
 }
 
+.column-card[data-tone='amber'] {
+  background: linear-gradient(180deg, rgba(255, 242, 227, 0.82), rgba(255, 239, 220, 0.62));
+}
+
+.column-card[data-tone='mint'] {
+  background: linear-gradient(180deg, rgba(235, 252, 245, 0.82), rgba(227, 246, 239, 0.62));
+}
+
+.column-card[data-tone='blue'] {
+  background: linear-gradient(180deg, rgba(234, 244, 255, 0.82), rgba(222, 238, 253, 0.62));
+}
+
 .column-head {
   display: flex;
   justify-content: space-between;
@@ -232,6 +244,86 @@ button {
   color: #788a9b;
 }
 
+.column-stack {
+  display: grid;
+  gap: 10px;
+}
+
+.task-card {
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 8px 22px rgba(23, 40, 54, 0.08);
+  padding: 10px;
+}
+
+.task-title {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+
+.task-description {
+  margin: 6px 0 0;
+  color: var(--ink-soft);
+  font-size: 0.82rem;
+}
+
+.task-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 10px;
+  font-size: 0.76rem;
+  color: #6b7f91;
+}
+
+.priority-chip {
+  border-radius: 999px;
+  padding: 2px 7px;
+  text-transform: capitalize;
+  font-weight: 600;
+}
+
+.priority-chip.low {
+  background: rgba(46, 166, 122, 0.14);
+  color: #1f8f66;
+}
+
+.priority-chip.normal {
+  background: rgba(19, 35, 49, 0.12);
+  color: #364f63;
+}
+
+.priority-chip.high {
+  background: rgba(233, 77, 18, 0.14);
+  color: #be4719;
+}
+
+.skeleton-task {
+  height: 74px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  background: linear-gradient(
+    90deg,
+    rgba(230, 234, 238, 0.9),
+    rgba(244, 247, 250, 0.95),
+    rgba(230, 234, 238, 0.9)
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.3s linear infinite;
+}
+
+.error-zone {
+  border-color: rgba(233, 77, 18, 0.22);
+  background: rgba(255, 235, 227, 0.8);
+}
+
+.retry {
+  margin-top: 10px;
+  opacity: 1;
+}
+
 .state-card {
   border-radius: var(--card-radius);
   border: 1px solid rgba(255, 255, 255, 0.88);
@@ -271,6 +363,15 @@ button {
 
   .kanban-grid {
     grid-template-columns: repeat(2, minmax(170px, 1fr));
+  }
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
   }
 }
 

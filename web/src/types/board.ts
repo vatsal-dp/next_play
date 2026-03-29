@@ -1,0 +1,16 @@
+export const TASK_STATUSES = ['todo', 'in_progress', 'in_review', 'done'] as const;
+
+export type TaskStatus = (typeof TASK_STATUSES)[number];
+export type TaskPriority = 'low' | 'normal' | 'high';
+
+export type TaskRecord = {
+  id: string;
+  title: string;
+  description: string | null;
+  status: TaskStatus;
+  priority: TaskPriority;
+  due_date: string | null;
+  position: number;
+  created_at: string;
+  user_id: string;
+};
