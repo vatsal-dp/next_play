@@ -13,7 +13,7 @@ import {
   type DragStartEvent,
 } from '@dnd-kit/core';
 import { CSS } from '@dnd-kit/utilities';
-import { useMemo, useState, type ButtonHTMLAttributes, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type ButtonHTMLAttributes, type FormEvent } from 'react';
 import { TaskEditorModal } from '@/components/tasks/task-editor-modal';
 import { useBoardTasks } from '@/hooks/use-board-tasks';
 import { useLabels } from '@/hooks/use-labels';
@@ -70,9 +70,9 @@ function SummaryPanel({
   onNotify: (kind: Toast['kind'], message: string) => void;
 }) {
   const [name, setName] = useState('');
-  const [color, setColor] = useState('#2ea67a');
+  const [color, setColor] = useState('#4f9cf9');
   const [labelName, setLabelName] = useState('');
-  const [labelColor, setLabelColor] = useState('#ff6a2b');
+  const [labelColor, setLabelColor] = useState('#94a3b8');
   const [memberError, setMemberError] = useState<string | null>(null);
   const [labelError, setLabelError] = useState<string | null>(null);
   const [memberSubmitting, setMemberSubmitting] = useState(false);
@@ -121,26 +121,34 @@ function SummaryPanel({
   };
 
   return (
-    <aside className="sidebar-card" aria-label="Board summary">
-      <h2>Overview</h2>
-      <ul>
-        <li>
-          <span>Total tasks</span>
-          <strong>{total}</strong>
-        </li>
-        <li>
-          <span>In progress</span>
-          <strong>{inProgress}</strong>
-        </li>
-        <li>
-          <span>Completed</span>
-          <strong>{completed}</strong>
-        </li>
-      </ul>
-      <p className="sidebar-note">Live user-scoped data from Supabase for your guest workspace.</p>
+    <aside className="summary-panel" aria-label="Board summary" id="board-summary-rail">
+      <section className="rail-card">
+        <div className="rail-head">
+          <h2>Overview</h2>
+          <span className="pill neutral">Live</span>
+        </div>
+        <ul>
+          <li>
+            <span>Total tasks</span>
+            <strong>{total}</strong>
+          </li>
+          <li>
+            <span>In progress</span>
+            <strong>{inProgress}</strong>
+          </li>
+          <li>
+            <span>Completed</span>
+            <strong>{completed}</strong>
+          </li>
+        </ul>
+        <p className="sidebar-note">Live user-scoped data from Supabase for your guest workspace.</p>
+      </section>
 
-      <div className="team-panel">
-        <h3>Team members</h3>
+      <section className="rail-card team-panel">
+        <div className="rail-head">
+          <h3>Team members</h3>
+          <span className="pill neutral">{members.length}</span>
+        </div>
         {teamError ? <p className="team-error">{teamError}</p> : null}
         {teamLoading ? <p className="team-hint">Loading team...</p> : null}
         {!teamLoading && members.length === 0 ? <p className="team-hint">No members yet.</p> : null}
@@ -170,10 +178,13 @@ function SummaryPanel({
           </div>
         </form>
         {memberError ? <p className="team-error">{memberError}</p> : null}
-      </div>
+      </section>
 
-      <div className="team-panel">
-        <h3>Labels</h3>
+      <section className="rail-card team-panel">
+        <div className="rail-head">
+          <h3>Labels</h3>
+          <span className="pill neutral">{labels.length}</span>
+        </div>
         {labelsError ? <p className="team-error">{labelsError}</p> : null}
         {labelsLoading ? <p className="team-hint">Loading labels...</p> : null}
         {!labelsLoading && labels.length === 0 ? <p className="team-hint">No labels yet.</p> : null}
@@ -203,7 +214,7 @@ function SummaryPanel({
           </div>
         </form>
         {labelError ? <p className="team-error">{labelError}</p> : null}
-      </div>
+      </section>
     </aside>
   );
 }
@@ -280,7 +291,7 @@ function FiltersBar({
 
       <button
         type="button"
-        className="btn ghost"
+        className="btn ghost reset-btn"
         onClick={() => {
           onSearchChange('');
           onPriorityChange('all');
@@ -327,8 +338,8 @@ function DraggableTaskCard({
       data-testid="task-card"
       style={{
         transform: CSS.Translate.toString(transform),
-        opacity: isDragging ? 0.12 : 1,
-        zIndex: isDragging ? 1 : 'auto',
+        opacity: isDragging ? 0.35 : 1,
+        zIndex: isDragging ? 2 : 'auto',
         position: 'relative',
       }}
     >
@@ -572,6 +583,7 @@ export function BoardView() {
     supabase,
     userId: user?.id ?? null,
   });
+
   const [createOpen, setCreateOpen] = useState(false);
   const [editingTask, setEditingTask] = useState<TaskRecord | null>(null);
   const [toasts, setToasts] = useState<Toast[]>([]);
@@ -580,8 +592,24 @@ export function BoardView() {
   const [assigneeFilter, setAssigneeFilter] = useState('all');
   const [labelFilter, setLabelFilter] = useState('all');
   const [activeTaskId, setActiveTaskId] = useState<string | null>(null);
+  const [isCompactViewport, setIsCompactViewport] = useState(false);
+  const [isRailOpen, setIsRailOpen] = useState(false);
 
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
+
+  useEffect(() => {
+    const compactQuery = window.matchMedia('(max-width: 1100px)');
+    const syncViewport = () => {
+      setIsCompactViewport(compactQuery.matches);
+    };
+
+    syncViewport();
+    compactQuery.addEventListener('change', syncViewport);
+
+    return () => compactQuery.removeEventListener('change', syncViewport);
+  }, []);
+
+  const railVisible = !isCompactViewport || isRailOpen;
 
   const filteredTasks = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
@@ -605,6 +633,7 @@ export function BoardView() {
       in_review: [],
       done: [],
     };
+
     filteredTasks.forEach((task) => grouped[task.status].push(task));
     return grouped;
   }, [filteredTasks]);
@@ -739,23 +768,35 @@ export function BoardView() {
         </div>
       ) : null}
 
-      <main className="board-layout">
-        <SummaryPanel
-          total={filteredTasks.length}
-          inProgress={inProgressCount}
-          completed={completedCount}
-          members={members}
-          labels={labels}
-          teamLoading={teamLoading}
-          teamError={teamError}
-          labelsLoading={labelsLoading}
-          labelsError={labelsError}
-          onCreateMember={createMember}
-          onCreateLabel={createLabel}
-          onNotify={addToast}
-        />
+      <main className="board-shell">
+        <section className="board-workspace">
+          <section className="board-command-bar" aria-label="Board controls">
+            <div className="board-intro">
+              <p className="board-intro-kicker">Project workspace</p>
+              <h2>Execution Board</h2>
+            </div>
+            <div className="board-command-actions">
+              <button
+                type="button"
+                className="btn ghost rail-toggle"
+                aria-controls="board-summary-rail"
+                aria-expanded={railVisible}
+                onClick={() => setIsRailOpen((prev) => !prev)}
+                data-testid="rail-toggle-button"
+              >
+                Board details
+              </button>
+              <button
+                type="button"
+                className="btn primary"
+                data-testid="new-task-button"
+                onClick={() => setCreateOpen(true)}
+              >
+                + New Task
+              </button>
+            </div>
+          </section>
 
-        <div className="board-main">
           <FiltersBar
             searchQuery={searchQuery}
             onSearchChange={setSearchQuery}
@@ -804,19 +845,34 @@ export function BoardView() {
               ) : null}
             </DragOverlay>
           </DndContext>
+        </section>
+
+        {isCompactViewport && railVisible ? (
+          <button
+            type="button"
+            className="rail-backdrop"
+            aria-label="Close board details"
+            onClick={() => setIsRailOpen(false)}
+          />
+        ) : null}
+
+        <div className={`context-rail-shell ${railVisible ? 'open' : 'closed'}`} aria-hidden={!railVisible}>
+          <SummaryPanel
+            total={filteredTasks.length}
+            inProgress={inProgressCount}
+            completed={completedCount}
+            members={members}
+            labels={labels}
+            teamLoading={teamLoading}
+            teamError={teamError}
+            labelsLoading={labelsLoading}
+            labelsError={labelsError}
+            onCreateMember={createMember}
+            onCreateLabel={createLabel}
+            onNotify={addToast}
+          />
         </div>
       </main>
-
-      <div className="fab-wrap">
-        <button
-          type="button"
-          className="btn primary"
-          data-testid="new-task-button"
-          onClick={() => setCreateOpen(true)}
-        >
-          + New Task
-        </button>
-      </div>
 
       <TaskEditorModal
         open={createOpen}

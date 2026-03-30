@@ -11,14 +11,12 @@ export default function Home() {
         <div className="header-copy">
           <p className="eyebrow">Next Play Games Assessment</p>
           <h1>Task Command Board</h1>
-          <p className="header-kicker">Mission Control UI - Guest Session</p>
+          <p className="header-kicker">Collaborative task tracking for your guest workspace</p>
         </div>
 
         <div className="header-actions auth-ready">
           <GuestBadge />
-          <button type="button" className="btn ghost" disabled>
-            Filters Locked
-          </button>
+          <p className="status-pill">Guest Session</p>
         </div>
       </header>
 

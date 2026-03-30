@@ -195,6 +195,25 @@ test('shows task load errors and recovers on retry', async ({ page }) => {
     .toBe(true);
 });
 
+test('keeps details rail visible on desktop and toggleable on compact viewports', async ({ page }) => {
+  await gotoBoard(page);
+
+  const boardSummary = page.locator('aside[aria-label="Board summary"]');
+  await expect(boardSummary).toBeVisible();
+
+  await page.setViewportSize({ width: 960, height: 900 });
+
+  const railToggle = page.getByTestId('rail-toggle-button');
+  await expect(railToggle).toBeVisible();
+  await expect(boardSummary).toBeHidden();
+
+  await railToggle.click();
+  await expect(boardSummary).toBeVisible();
+
+  await railToggle.click();
+  await expect(boardSummary).toBeHidden();
+});
+
 test('updates board summary metrics as tasks change state', async ({ page }) => {
   await gotoBoard(page);
   await expect(page.locator('.skeleton-task')).toHaveCount(0, { timeout: 30_000 });
