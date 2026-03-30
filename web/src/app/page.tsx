@@ -8,15 +8,16 @@ export default function Home() {
       <div className="ambient-glow" aria-hidden="true" />
 
       <header className="app-header">
-        <div>
+        <div className="header-copy">
           <p className="eyebrow">Next Play Games Assessment</p>
           <h1>Task Command Board</h1>
+          <p className="header-kicker">Mission Control UI - Guest Session</p>
         </div>
 
         <div className="header-actions auth-ready">
           <GuestBadge />
           <button type="button" className="btn ghost" disabled>
-            Filters
+            Filters Locked
           </button>
         </div>
       </header>

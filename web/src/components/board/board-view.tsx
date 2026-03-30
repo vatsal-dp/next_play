@@ -120,7 +120,7 @@ function SummaryPanel({
           <strong>{completed}</strong>
         </li>
       </ul>
-      <p>Loaded from Supabase with user-scoped queries for your guest session.</p>
+      <p className="sidebar-note">Live user-scoped data from Supabase for your guest workspace.</p>
 
       <div className="team-panel">
         <h3>Team members</h3>
@@ -301,6 +301,7 @@ function DraggableTaskCard({
     <article
       ref={setNodeRef}
       className="task-card"
+      data-priority={task.priority}
       data-testid="task-card"
       style={{
         transform: CSS.Translate.toString(transform),
@@ -673,14 +674,14 @@ export function BoardView() {
                   tone={column.tone}
                   tasks={groupedFilteredTasks[column.id] ?? []}
                   loading={loading}
-                error={error}
-                onRetry={() => void refetch()}
-                onEditTask={setEditingTask}
-                getTaskMembers={getTaskMembers}
-                getTaskLabels={getTaskLabels}
-                hasActiveFilters={hasActiveFilters}
-              />
-            ))}
+                  error={error}
+                  onRetry={() => void refetch()}
+                  onEditTask={setEditingTask}
+                  getTaskMembers={getTaskMembers}
+                  getTaskLabels={getTaskLabels}
+                  hasActiveFilters={hasActiveFilters}
+                />
+              ))}
             </section>
           </DndContext>
         </div>
