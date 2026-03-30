@@ -69,3 +69,44 @@ test('@smoke creates, edits, and persists a task with metadata', async ({ page }
   await expect(persistedCard).toContainText('Updated task description');
   await expect(persistedCard.locator('time')).toHaveAttribute('dateTime', '2030-02-20');
 });
+
+test('blocks create when title is only whitespace', async ({ page }) => {
+  await gotoBoard(page);
+
+  await page.getByTestId('new-task-button').click();
+  const dialog = page.getByRole('dialog', { name: 'Create task' });
+  await expect(dialog).toBeVisible();
+
+  await dialog.getByLabel('Title').fill('   ');
+  await dialog.getByRole('button', { name: 'Create task' }).click();
+
+  await expect(dialog.getByText('Task title is required.')).toBeVisible();
+  await expect(dialog).toBeVisible();
+});
+
+test('supports clearing due date while editing metadata', async ({ page }) => {
+  await gotoBoard(page);
+
+  const title = uniqueName('ClearDueDateTask');
+  await createTask(page, {
+    title,
+    dueDate: '2031-05-17',
+    status: 'todo',
+    priority: 'normal',
+  });
+
+  const createdCard = taskInColumn(page, 'todo', title);
+  await expect(createdCard.locator('time')).toHaveAttribute('dateTime', '2031-05-17');
+
+  await editTask(page, title, {
+    dueDate: null,
+    priority: 'high',
+    status: 'in_progress',
+  });
+
+  const updatedCard = taskInColumn(page, 'in_progress', title);
+  await expect(updatedCard).toBeVisible();
+  await expect(updatedCard.locator('time')).toHaveCount(0);
+  await expect(updatedCard).toContainText('No due date');
+  await expect(updatedCard).toContainText('high');
+});

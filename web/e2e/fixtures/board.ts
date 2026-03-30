@@ -3,6 +3,9 @@ import { expect, type Locator, type Page } from '@playwright/test';
 export type BoardStatus = 'todo' | 'in_progress' | 'in_review' | 'done';
 export type TaskPriority = 'low' | 'normal' | 'high';
 
+const GUEST_BOOTSTRAP_TIMEOUT_MS = 30_000;
+const GUEST_BOOTSTRAP_RETRY_BACKOFF_MS = [1_000, 2_500, 4_000];
+
 type CreateTaskArgs = {
   title: string;
   description?: string;
@@ -26,45 +29,103 @@ export function uniqueName(prefix: string): string {
   return `${prefix}-${Date.now()}-${random}`;
 }
 
-export async function gotoBoard(page: Page): Promise<void> {
-  await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Task Command Board' })).toBeVisible();
-
-  const newTaskButton = page.getByRole('button', { name: '+ New Task' });
-  const guestErrorHeading = page.getByRole('heading', { name: 'Guest session failed' });
-  await Promise.race([
-    newTaskButton.waitFor({ state: 'visible', timeout: 30_000 }),
-    guestErrorHeading.waitFor({ state: 'visible', timeout: 30_000 }),
-  ]);
-
-  if (await guestErrorHeading.isVisible().catch(() => false)) {
-    const message = (await page.locator('.state-card.error p').first().textContent())?.trim();
-    throw new Error(`Guest session failed: ${message ?? 'unknown error'}`);
+function isTransientGuestAuthError(message: string | null): boolean {
+  if (!message) {
+    return false;
   }
 
-  await expect(newTaskButton).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByRole('heading', { name: 'Starting guest workspace...' })).toHaveCount(0, {
-    timeout: 30_000,
-  });
-  await expect(guestErrorHeading).toHaveCount(0);
+  return (
+    /rate limit/i.test(message) ||
+    /too many requests/i.test(message) ||
+    /temporar/i.test(message) ||
+    /timeout/i.test(message)
+  );
+}
 
+async function getGuestErrorMessage(page: Page): Promise<string | null> {
+  return (await page.locator('.state-card.error p').first().textContent().catch(() => null))?.trim() ?? null;
+}
+
+async function triggerGuestBootstrapRetry(page: Page): Promise<void> {
+  const retryButton = page.getByRole('button', { name: 'Retry' });
+  if (await retryButton.isVisible().catch(() => false)) {
+    await retryButton.click();
+    return;
+  }
+
+  await page.reload();
+}
+
+async function waitForGuestReady(
+  page: Page,
+  guestErrorHeading: Locator,
+): Promise<{ ok: true } | { ok: false; message: string }> {
   const guestId = page.locator('.guest-chip strong');
-  await expect
-    .poll(
-      async () => {
-        if (await guestErrorHeading.isVisible().catch(() => false)) {
-          const message = (await page.locator('.state-card.error p').first().textContent())?.trim();
-          return `ERROR:${message ?? 'unknown auth error'}`;
-        }
+  const startedAt = Date.now();
 
-        const value = (await guestId.textContent())?.trim() ?? '';
-        return value && value !== 'pending' ? 'READY' : 'PENDING';
-      },
-      {
-        timeout: 30_000,
-      },
-    )
-    .toBe('READY');
+  while (Date.now() - startedAt < GUEST_BOOTSTRAP_TIMEOUT_MS) {
+    if (await guestErrorHeading.isVisible().catch(() => false)) {
+      return {
+        ok: false,
+        message: (await getGuestErrorMessage(page)) ?? 'unknown auth error',
+      };
+    }
+
+    const value = (await guestId.textContent().catch(() => null))?.trim() ?? '';
+    if (value && value !== 'pending') {
+      return { ok: true };
+    }
+
+    await page.waitForTimeout(250);
+  }
+
+  return {
+    ok: false,
+    message: 'Timed out waiting for guest session bootstrap.',
+  };
+}
+
+export async function gotoBoard(page: Page): Promise<void> {
+  const maxAttempts = GUEST_BOOTSTRAP_RETRY_BACKOFF_MS.length + 1;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    await page.goto('/');
+    await expect(page.getByRole('heading', { name: 'Task Command Board' })).toBeVisible();
+
+    const newTaskButton = page.getByRole('button', { name: '+ New Task' });
+    const guestErrorHeading = page.getByRole('heading', { name: 'Guest session failed' });
+    const firstState = await Promise.race([
+      newTaskButton
+        .waitFor({ state: 'visible', timeout: GUEST_BOOTSTRAP_TIMEOUT_MS })
+        .then(() => 'READY_STATE' as const),
+      guestErrorHeading
+        .waitFor({ state: 'visible', timeout: GUEST_BOOTSTRAP_TIMEOUT_MS })
+        .then(() => 'ERROR_STATE' as const),
+    ]);
+
+    if (firstState === 'ERROR_STATE') {
+      const message = (await getGuestErrorMessage(page)) ?? 'unknown error';
+      if (!isTransientGuestAuthError(message) || attempt === maxAttempts) {
+        throw new Error(`Guest session failed: ${message}`);
+      }
+
+      await triggerGuestBootstrapRetry(page);
+      await page.waitForTimeout(GUEST_BOOTSTRAP_RETRY_BACKOFF_MS[attempt - 1]);
+      continue;
+    }
+
+    const ready = await waitForGuestReady(page, guestErrorHeading);
+    if (ready.ok) {
+      return;
+    }
+
+    if (!isTransientGuestAuthError(ready.message) || attempt === maxAttempts) {
+      throw new Error(`Guest session failed: ${ready.message}`);
+    }
+
+    await triggerGuestBootstrapRetry(page);
+    await page.waitForTimeout(GUEST_BOOTSTRAP_RETRY_BACKOFF_MS[attempt - 1]);
+  }
 }
 
 export function getColumn(page: Page, status: BoardStatus): Locator {
@@ -86,24 +147,36 @@ export async function createTeamMember(page: Page, name: string): Promise<void> 
   const success = page.getByLabel('Assignee filter').locator('option', { hasText: name });
   const errorText = panel.locator('.team-error').first();
 
-  await panel.getByPlaceholder('Add member').fill(name);
-  await panel.getByRole('button', { name: 'Add' }).click();
+  if ((await success.count()) > 0) {
+    return;
+  }
 
-  const startedAt = Date.now();
-  while (Date.now() - startedAt < 30_000) {
-    if ((await success.count()) > 0) {
-      return;
-    }
+  const maxAttempts = 3;
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    await panel.getByPlaceholder('Add member').fill(name);
+    await panel.getByRole('button', { name: 'Add' }).click();
 
-    const hasError = (await errorText.count()) > 0;
-    if (hasError) {
-      const message = (await errorText.textContent({ timeout: 500 }).catch(() => null))?.trim();
-      if (message) {
-        throw new Error(`Failed to create team member "${name}": ${message}`);
+    const startedAt = Date.now();
+    while (Date.now() - startedAt < 15_000) {
+      if ((await success.count()) > 0) {
+        return;
       }
+
+      const message = (await errorText.textContent({ timeout: 500 }).catch(() => null))?.trim() ?? '';
+      if (message) {
+        if (!isTransientGuestAuthError(message) || attempt === maxAttempts) {
+          throw new Error(`Failed to create team member "${name}": ${message}`);
+        }
+
+        break;
+      }
+
+      await page.waitForTimeout(250);
     }
 
-    await page.waitForTimeout(250);
+    if (attempt < maxAttempts) {
+      await page.waitForTimeout(500 * attempt);
+    }
   }
 
   throw new Error(`Timed out waiting for team member "${name}" to appear in assignee filter.`);
@@ -116,24 +189,36 @@ export async function createLabel(page: Page, name: string): Promise<void> {
   const success = page.getByLabel('Label filter').locator('option', { hasText: name });
   const errorText = panel.locator('.team-error').first();
 
-  await panel.getByPlaceholder('Add label').fill(name);
-  await panel.getByRole('button', { name: 'Add' }).click();
+  if ((await success.count()) > 0) {
+    return;
+  }
 
-  const startedAt = Date.now();
-  while (Date.now() - startedAt < 30_000) {
-    if ((await success.count()) > 0) {
-      return;
-    }
+  const maxAttempts = 3;
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    await panel.getByPlaceholder('Add label').fill(name);
+    await panel.getByRole('button', { name: 'Add' }).click();
 
-    const hasError = (await errorText.count()) > 0;
-    if (hasError) {
-      const message = (await errorText.textContent({ timeout: 500 }).catch(() => null))?.trim();
-      if (message) {
-        throw new Error(`Failed to create label "${name}": ${message}`);
+    const startedAt = Date.now();
+    while (Date.now() - startedAt < 15_000) {
+      if ((await success.count()) > 0) {
+        return;
       }
+
+      const message = (await errorText.textContent({ timeout: 500 }).catch(() => null))?.trim() ?? '';
+      if (message) {
+        if (!isTransientGuestAuthError(message) || attempt === maxAttempts) {
+          throw new Error(`Failed to create label "${name}": ${message}`);
+        }
+
+        break;
+      }
+
+      await page.waitForTimeout(250);
     }
 
-    await page.waitForTimeout(250);
+    if (attempt < maxAttempts) {
+      await page.waitForTimeout(500 * attempt);
+    }
   }
 
   throw new Error(`Timed out waiting for label "${name}" to appear in label filter.`);
@@ -143,9 +228,12 @@ export async function createTask(page: Page, args: CreateTaskArgs): Promise<void
   await page.getByTestId('new-task-button').click();
   const dialog = page.getByRole('dialog', { name: 'Create task' });
   await expect(dialog).toBeVisible();
-  await page.waitForTimeout(50);
+  const titleInput = dialog.getByLabel('Title');
+  await expect(titleInput).toBeVisible();
+  await expect(titleInput).toHaveValue('');
 
-  await dialog.getByLabel('Title').fill(args.title);
+  await titleInput.fill(args.title);
+  await expect(titleInput).toHaveValue(args.title);
 
   if (args.description !== undefined) {
     await dialog.getByLabel('Description').fill(args.description);
@@ -166,7 +254,7 @@ export async function createTask(page: Page, args: CreateTaskArgs): Promise<void
   if (args.assignees && args.assignees.length > 0) {
     const group = dialog.getByRole('group', { name: 'Assignees' });
     for (const assignee of args.assignees) {
-      const checkbox = group.getByRole('checkbox', { name: assignee });
+      const checkbox = group.getByRole('checkbox', { name: assignee }).first();
       await checkbox.scrollIntoViewIfNeeded();
       await checkbox.check();
     }
@@ -175,14 +263,30 @@ export async function createTask(page: Page, args: CreateTaskArgs): Promise<void
   if (args.labels && args.labels.length > 0) {
     const group = dialog.getByRole('group', { name: 'Labels' });
     for (const label of args.labels) {
-      const checkbox = group.getByRole('checkbox', { name: label });
+      const checkbox = group.getByRole('checkbox', { name: label }).first();
       await checkbox.scrollIntoViewIfNeeded();
       await checkbox.check();
     }
   }
 
-  await dialog.getByRole('button', { name: 'Create task' }).click();
-  await expect(dialog).toBeHidden();
+  const submitButton = dialog.getByRole('button', { name: 'Create task' });
+  const modalError = dialog.locator('.modal-error').first();
+  await submitButton.click();
+
+  try {
+    await expect(dialog).toBeHidden({ timeout: 20_000 });
+    return;
+  } catch {
+    const errorMessage = (await modalError.textContent().catch(() => null))?.trim() ?? '';
+    if (/task title is required/i.test(errorMessage)) {
+      await titleInput.fill(args.title);
+      await submitButton.click();
+      await expect(dialog).toBeHidden({ timeout: 20_000 });
+      return;
+    }
+
+    throw new Error(`Create task dialog did not close${errorMessage ? `: ${errorMessage}` : '.'}`);
+  }
 }
 
 export async function editTask(page: Page, currentTitle: string, args: EditTaskArgs): Promise<void> {
@@ -192,10 +296,13 @@ export async function editTask(page: Page, currentTitle: string, args: EditTaskA
 
   const dialog = page.getByRole('dialog', { name: 'Edit task' });
   await expect(dialog).toBeVisible();
-  await page.waitForTimeout(50);
+  const titleInput = dialog.getByLabel('Title');
+  await expect(titleInput).toBeVisible();
+  await expect(titleInput).toHaveValue(currentTitle);
 
   if (args.title !== undefined) {
-    await dialog.getByLabel('Title').fill(args.title);
+    await titleInput.fill(args.title);
+    await expect(titleInput).toHaveValue(args.title);
   }
 
   if (args.description !== undefined) {

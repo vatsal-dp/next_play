@@ -44,6 +44,8 @@ export function TaskEditorModal({
   const [values, setValues] = useState<TaskFormValues>(createInitialValues(task));
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const initialAssigneeKey = initialAssigneeIds.join('|');
+  const initialLabelKey = initialLabelIds.join('|');
 
   useEffect(() => {
     if (!open) {
@@ -53,15 +55,15 @@ export function TaskEditorModal({
     const timer = window.setTimeout(() => {
       setValues({
         ...createInitialValues(task),
-        assigneeIds: initialAssigneeIds,
-        labelIds: initialLabelIds,
+        assigneeIds: [...initialAssigneeIds],
+        labelIds: [...initialLabelIds],
       });
       setError(null);
       setSubmitting(false);
     }, 0);
 
     return () => window.clearTimeout(timer);
-  }, [open, task, initialAssigneeIds, initialLabelIds]);
+  }, [open, task, initialAssigneeKey, initialLabelKey]);
 
   const modalTitle = useMemo(() => (mode === 'create' ? 'Create task' : 'Edit task'), [mode]);
 

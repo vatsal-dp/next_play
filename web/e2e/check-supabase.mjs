@@ -13,47 +13,6 @@ const TABLE_CHECKS = [
 
 const AUTH_ORIGIN = 'http://localhost:3000';
 
-function isSessionFresh(session) {
-  if (!session || typeof session !== 'object') {
-    return false;
-  }
-
-  if (!session.access_token || !session.refresh_token) {
-    return false;
-  }
-
-  if (!session.expires_at) {
-    return true;
-  }
-
-  return Number(session.expires_at) * 1000 > Date.now() + 60_000;
-}
-
-function loadSessionFromStorageState(storageStatePath, storageKey) {
-  if (!fs.existsSync(storageStatePath)) {
-    return null;
-  }
-
-  try {
-    const raw = fs.readFileSync(storageStatePath, 'utf8');
-    const parsed = JSON.parse(raw);
-    const originEntry = (parsed.origins ?? []).find((entry) => entry.origin === AUTH_ORIGIN);
-    if (!originEntry) {
-      return null;
-    }
-
-    const authEntry = (originEntry.localStorage ?? []).find((entry) => entry.name === storageKey);
-    if (!authEntry || typeof authEntry.value !== 'string') {
-      return null;
-    }
-
-    const session = JSON.parse(authEntry.value);
-    return session && typeof session === 'object' ? session : null;
-  } catch {
-    return null;
-  }
-}
-
 function writeStorageState(storageStatePath, storageKey, session) {
   const storageState = {
     cookies: [],
@@ -110,6 +69,38 @@ function resolveEnv() {
   );
 }
 
+function isTransientAuthError(message) {
+  if (typeof message !== 'string') {
+    return false;
+  }
+
+  return /rate limit|too many requests|temporar|timeout/i.test(message);
+}
+
+async function signInAnonymouslyWithRetry(supabase, maxAttempts = 4) {
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    const { data: authData, error: signInError } = await supabase.auth.signInAnonymously();
+    if (!signInError) {
+      const session = authData?.session ?? null;
+      if (!session) {
+        throw new Error('Anonymous sign-in did not return a session.');
+      }
+
+      return session;
+    }
+
+    if (!isTransientAuthError(signInError.message) || attempt === maxAttempts) {
+      throw new Error(signInError.message);
+    }
+
+    await new Promise((resolve) => {
+      setTimeout(resolve, 500 * attempt);
+    });
+  }
+
+  throw new Error('Anonymous sign-in failed after retries.');
+}
+
 async function main() {
   const env = resolveEnv();
   const missing = REQUIRED_KEYS.filter((key) => !env[key]);
@@ -131,39 +122,15 @@ async function main() {
   const authDir = path.join(process.cwd(), 'e2e/.auth');
   fs.mkdirSync(authDir, { recursive: true });
   const storageStatePath = path.join(authDir, 'guest.json');
-
-  let session = loadSessionFromStorageState(storageStatePath, storageKey);
-
-  if (isSessionFresh(session)) {
-    const { error: setSessionError } = await supabase.auth.setSession({
-      access_token: session.access_token,
-      refresh_token: session.refresh_token,
-    });
-    if (setSessionError) {
-      session = null;
-    } else {
-      const { data } = await supabase.auth.getSession();
-      session = data.session ?? session;
-    }
-  } else {
-    session = null;
-  }
-
-  if (!session) {
-    const { data: authData, error: signInError } = await supabase.auth.signInAnonymously();
-    if (signInError) {
-      console.error('\nSupabase anonymous auth precheck failed.');
-      console.error(signInError.message);
-      console.error('Enable Anonymous Sign-Ins in Supabase Authentication -> Providers.\n');
-      process.exit(1);
-    }
-
-    session = authData?.session ?? null;
-    if (!session) {
-      console.error('\nSupabase anonymous auth precheck failed.');
-      console.error('Anonymous sign-in did not return a session.\n');
-      process.exit(1);
-    }
+  let session = null;
+  try {
+    session = await signInAnonymouslyWithRetry(supabase);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Unknown sign-in error.';
+    console.error('\nSupabase anonymous auth precheck failed.');
+    console.error(message);
+    console.error('Enable Anonymous Sign-Ins in Supabase Authentication -> Providers.\n');
+    process.exit(1);
   }
 
   for (const check of TABLE_CHECKS) {

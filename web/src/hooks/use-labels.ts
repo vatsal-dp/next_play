@@ -97,7 +97,11 @@ export function useLabels({ supabase, userId }: UseLabelsArgs): UseLabelsResult 
         return insertError.message;
       }
 
-      setLabels((prev) => [...prev, data as LabelTag]);
+      setLabels((prev) => {
+        const next = [...prev, data as LabelTag];
+        const deduped = new Map(next.map((label) => [label.id, label]));
+        return Array.from(deduped.values());
+      });
       return null;
     },
     [supabase, userId],

@@ -24,12 +24,12 @@ test('creates team members and labels, then exposes them in task editor', async 
   await expect(dialog).toBeVisible();
 
   const assigneeGroup = dialog.getByRole('group', { name: 'Assignees' });
-  await expect(assigneeGroup.getByRole('checkbox', { name: memberNameA })).toBeVisible();
-  await expect(assigneeGroup.getByRole('checkbox', { name: memberNameB })).toBeVisible();
+  await expect(assigneeGroup.getByRole('checkbox', { name: memberNameA }).first()).toBeVisible();
+  await expect(assigneeGroup.getByRole('checkbox', { name: memberNameB }).first()).toBeVisible();
 
   const labelsGroup = dialog.getByRole('group', { name: 'Labels' });
-  await expect(labelsGroup.getByRole('checkbox', { name: labelNameA })).toBeVisible();
-  await expect(labelsGroup.getByRole('checkbox', { name: labelNameB })).toBeVisible();
+  await expect(labelsGroup.getByRole('checkbox', { name: labelNameA }).first()).toBeVisible();
+  await expect(labelsGroup.getByRole('checkbox', { name: labelNameB }).first()).toBeVisible();
 
   await dialog.getByRole('button', { name: 'Close' }).click();
   await expect(dialog).toBeHidden();

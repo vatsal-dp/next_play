@@ -97,7 +97,11 @@ export function useTeamMembers({ supabase, userId }: UseTeamMembersArgs): UseTea
         return insertError.message;
       }
 
-      setMembers((prev) => [...prev, data as TeamMember]);
+      setMembers((prev) => {
+        const next = [...prev, data as TeamMember];
+        const deduped = new Map(next.map((member) => [member.id, member]));
+        return Array.from(deduped.values());
+      });
       return null;
     },
     [supabase, userId],
