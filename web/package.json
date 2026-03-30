@@ -10,7 +10,14 @@
     "typecheck": "tsc --noEmit",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "test": "vitest run"
+    "test": "vitest run",
+    "e2e:check-env": "node ./e2e/check-env.mjs",
+    "e2e:check-supabase": "node ./e2e/check-supabase.mjs",
+    "e2e": "npm run e2e:check-env && npm run e2e:check-supabase && playwright test --project=chromium",
+    "e2e:ui": "npm run e2e:check-env && npm run e2e:check-supabase && playwright test --ui --project=chromium",
+    "e2e:headed": "npm run e2e:check-env && npm run e2e:check-supabase && playwright test --project=chromium --headed",
+    "e2e:debug": "npm run e2e:check-env && npm run e2e:check-supabase && playwright test --project=chromium --debug",
+    "e2e:report": "playwright show-report"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
@@ -22,6 +29,7 @@
     "react-dom": "19.2.4"
   },
   "devDependencies": {
+    "@playwright/test": "^1.58.2",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",

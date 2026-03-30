@@ -47,6 +47,24 @@ npm run test
 npm run build
 ```
 
+## Playwright E2E
+1. Ensure Supabase env vars are set in `web/.env.local` (or shell env):
+```bash
+NEXT_PUBLIC_SUPABASE_URL=...
+NEXT_PUBLIC_SUPABASE_ANON_KEY=...
+```
+2. In Supabase dashboard, enable anonymous auth:
+   - Authentication -> Providers -> Anonymous Sign-Ins -> Enable
+3. Install browser runtime (one-time):
+```bash
+npx playwright install chromium
+```
+4. Apply schema from `docs/schema.sql` in Supabase SQL Editor if tables are not present.
+5. Run E2E:
+```bash
+npm run e2e
+```
+
 ## Database schema and policies
 - Full SQL schema: [`docs/schema.sql`](./docs/schema.sql)
 - Includes:

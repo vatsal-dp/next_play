@@ -221,16 +221,25 @@ function FiltersBar({
         value={searchQuery}
         onChange={(event) => onSearchChange(event.target.value)}
         placeholder="Search tasks by title..."
+        aria-label="Search tasks"
       />
 
-      <select value={priority} onChange={(event) => onPriorityChange(event.target.value)}>
+      <select
+        value={priority}
+        onChange={(event) => onPriorityChange(event.target.value)}
+        aria-label="Priority filter"
+      >
         <option value="all">All priorities</option>
         <option value="low">Low</option>
         <option value="normal">Normal</option>
         <option value="high">High</option>
       </select>
 
-      <select value={assigneeId} onChange={(event) => onAssigneeChange(event.target.value)}>
+      <select
+        value={assigneeId}
+        onChange={(event) => onAssigneeChange(event.target.value)}
+        aria-label="Assignee filter"
+      >
         <option value="all">All assignees</option>
         {members.map((member) => (
           <option key={member.id} value={member.id}>
@@ -239,7 +248,11 @@ function FiltersBar({
         ))}
       </select>
 
-      <select value={labelId} onChange={(event) => onLabelChange(event.target.value)}>
+      <select
+        value={labelId}
+        onChange={(event) => onLabelChange(event.target.value)}
+        aria-label="Label filter"
+      >
         <option value="all">All labels</option>
         {labels.map((label) => (
           <option key={label.id} value={label.id}>
@@ -288,6 +301,7 @@ function DraggableTaskCard({
     <article
       ref={setNodeRef}
       className="task-card"
+      data-testid="task-card"
       style={{
         transform: CSS.Translate.toString(transform),
         opacity: isDragging ? 0.5 : 1,
@@ -379,10 +393,16 @@ function ColumnLane({
     },
   });
 
+  const showLoadingSkeleton = loading && tasks.length === 0;
+  const showErrorState = !loading && Boolean(error);
+  const showEmptyState = !loading && !error && tasks.length === 0;
+  const showTasks = !error && tasks.length > 0;
+
   return (
     <article
       ref={setNodeRef}
       className="column-card"
+      data-testid={`column-${status}`}
       data-tone={tone}
       data-over={isOver ? 'true' : 'false'}
       aria-label={`${title} column`}
@@ -392,14 +412,14 @@ function ColumnLane({
         <span className="pill">{tasks.length}</span>
       </div>
 
-      {loading ? (
+      {showLoadingSkeleton ? (
         <div className="column-stack" role="status" aria-live="polite">
           <div className="skeleton-task" />
           <div className="skeleton-task" />
         </div>
       ) : null}
 
-      {!loading && error ? (
+      {showErrorState ? (
         <div className="empty-dropzone error-zone" role="alert">
           <p>Could not load tasks</p>
           <small>{error}</small>
@@ -409,7 +429,7 @@ function ColumnLane({
         </div>
       ) : null}
 
-      {!loading && !error && tasks.length === 0 ? (
+      {showEmptyState ? (
         <div className="empty-dropzone" role="status">
           <p>{hasActiveFilters ? 'No matching tasks' : 'No tasks yet'}</p>
           <small>
@@ -420,7 +440,7 @@ function ColumnLane({
         </div>
       ) : null}
 
-      {!loading && !error && tasks.length > 0 ? (
+      {showTasks ? (
         <div className="column-stack">
           {tasks.map((task) => (
             <DraggableTaskCard
@@ -667,7 +687,12 @@ export function BoardView() {
       </main>
 
       <div className="fab-wrap">
-        <button type="button" className="btn primary" onClick={() => setCreateOpen(true)}>
+        <button
+          type="button"
+          className="btn primary"
+          data-testid="new-task-button"
+          onClick={() => setCreateOpen(true)}
+        >
           + New Task
         </button>
       </div>
