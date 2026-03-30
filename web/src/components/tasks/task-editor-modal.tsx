@@ -60,7 +60,12 @@ export function TaskEditorModal({
       return;
     }
 
-    const timer = window.setTimeout(() => {
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled) {
+        return;
+      }
+
       setValues({
         ...createInitialValues(task),
         assigneeIds: stableInitialAssigneeIds,
@@ -68,9 +73,11 @@ export function TaskEditorModal({
       });
       setError(null);
       setSubmitting(false);
-    }, 0);
+    });
 
-    return () => window.clearTimeout(timer);
+    return () => {
+      cancelled = true;
+    };
   }, [open, task, stableInitialAssigneeIds, stableInitialLabelIds]);
 
   const modalTitle = useMemo(() => (mode === 'create' ? 'Create task' : 'Edit task'), [mode]);
@@ -90,6 +97,11 @@ export function TaskEditorModal({
     const title = values.title.trim();
     if (!title) {
       setError('Task title is required.');
+      return;
+    }
+
+    if (title.length < 3) {
+      setError('Task title must be at least 3 characters.');
       return;
     }
 

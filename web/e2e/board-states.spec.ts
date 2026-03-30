@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { createTask, gotoBoard, uniqueName } from './fixtures/board';
+import { createTask, getColumn, gotoBoard, uniqueName } from './fixtures/board';
 
 test('@smoke renders To Do column content state', async ({ page }) => {
   await gotoBoard(page);
@@ -13,6 +13,130 @@ test('@smoke renders To Do column content state', async ({ page }) => {
       return emptyStateCount > 0 || taskCardCount > 0;
     })
     .toBe(true);
+});
+
+test('shows status-specific empty-state guidance when the board is empty', async ({ page }) => {
+  await page.route('**/rest/v1/tasks*', async (route) => {
+    if (route.request().method() === 'GET') {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify([]),
+      });
+      return;
+    }
+
+    await route.continue();
+  });
+
+  await gotoBoard(page);
+
+  await expect(getColumn(page, 'todo').getByText('No tasks yet')).toBeVisible();
+  await expect(getColumn(page, 'todo').getByText('Create a new task to start planning your work.')).toBeVisible();
+
+  await expect(getColumn(page, 'in_progress').getByText('No tasks in progress')).toBeVisible();
+  await expect(getColumn(page, 'in_progress').getByText('Move tasks here once work starts.')).toBeVisible();
+
+  await expect(getColumn(page, 'in_review').getByText('No tasks in review')).toBeVisible();
+  await expect(getColumn(page, 'in_review').getByText('Move tasks here when work is ready for review.')).toBeVisible();
+
+  await expect(getColumn(page, 'done').getByText('No completed tasks')).toBeVisible();
+  await expect(getColumn(page, 'done').getByText('Move tasks here after work has been completed.')).toBeVisible();
+});
+
+test('keeps column scrolling independent from page scrolling on desktop', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  const createdAt = new Date().toISOString();
+  const seededTasks = [
+    ...Array.from({ length: 26 }, (_, index) => ({
+      id: `scroll-todo-${index}`,
+      title: `Todo task ${index + 1}`,
+      description: null,
+      status: 'todo',
+      priority: 'normal',
+      due_date: null,
+      position: index + 1,
+      created_at: createdAt,
+      user_id: 'scroll-test-user',
+    })),
+    ...Array.from({ length: 4 }, (_, index) => ({
+      id: `scroll-progress-${index}`,
+      title: `In progress task ${index + 1}`,
+      description: null,
+      status: 'in_progress',
+      priority: 'high',
+      due_date: null,
+      position: index + 1,
+      created_at: createdAt,
+      user_id: 'scroll-test-user',
+    })),
+    {
+      id: 'scroll-review-1',
+      title: 'In review task 1',
+      description: null,
+      status: 'in_review',
+      priority: 'normal',
+      due_date: null,
+      position: 1,
+      created_at: createdAt,
+      user_id: 'scroll-test-user',
+    },
+    {
+      id: 'scroll-done-1',
+      title: 'Done task 1',
+      description: null,
+      status: 'done',
+      priority: 'low',
+      due_date: null,
+      position: 1,
+      created_at: createdAt,
+      user_id: 'scroll-test-user',
+    },
+  ];
+
+  await page.route('**/rest/v1/tasks*', async (route) => {
+    if (route.request().method() === 'GET') {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(seededTasks),
+      });
+      return;
+    }
+
+    await route.continue();
+  });
+
+  await gotoBoard(page);
+
+  const todoScrollRegion = page.getByTestId('column-scroll-todo');
+  const inProgressScrollRegion = page.getByTestId('column-scroll-in_progress');
+  await expect(todoScrollRegion).toBeVisible();
+  await expect(inProgressScrollRegion).toBeVisible();
+
+  const todoCanScroll = await todoScrollRegion.evaluate((element) => {
+    return element.scrollHeight > element.clientHeight + 20;
+  });
+  expect(todoCanScroll).toBe(true);
+
+  const beforeWindowScroll = await page.evaluate(() => window.scrollY);
+  const beforeInProgressScroll = await inProgressScrollRegion.evaluate((element) => element.scrollTop);
+
+  await todoScrollRegion.hover();
+  await page.mouse.wheel(0, 1800);
+
+  await expect
+    .poll(async () => {
+      return await todoScrollRegion.evaluate((element) => element.scrollTop);
+    })
+    .toBeGreaterThan(0);
+
+  const afterWindowScroll = await page.evaluate(() => window.scrollY);
+  const afterInProgressScroll = await inProgressScrollRegion.evaluate((element) => element.scrollTop);
+
+  expect(afterWindowScroll).toBe(beforeWindowScroll);
+  expect(afterInProgressScroll).toBe(beforeInProgressScroll);
 });
 
 test('shows loading skeletons while tasks are being fetched', async ({ page }) => {

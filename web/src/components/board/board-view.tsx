@@ -2,15 +2,18 @@
 
 import {
   DndContext,
+  DragOverlay,
   PointerSensor,
+  pointerWithin,
   useDraggable,
   useDroppable,
   useSensor,
   useSensors,
   type DragEndEvent,
+  type DragStartEvent,
 } from '@dnd-kit/core';
 import { CSS } from '@dnd-kit/utilities';
-import { useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useState, type ButtonHTMLAttributes, type FormEvent } from 'react';
 import { TaskEditorModal } from '@/components/tasks/task-editor-modal';
 import { useBoardTasks } from '@/hooks/use-board-tasks';
 import { useLabels } from '@/hooks/use-labels';
@@ -23,6 +26,20 @@ type Toast = {
   id: number;
   kind: 'success' | 'error';
   message: string;
+};
+
+const EMPTY_STATE_TITLE_BY_STATUS: Record<TaskStatus, string> = {
+  todo: 'No tasks yet',
+  in_progress: 'No tasks in progress',
+  in_review: 'No tasks in review',
+  done: 'No completed tasks',
+};
+
+const EMPTY_STATE_HELPER_BY_STATUS: Record<TaskStatus, string> = {
+  todo: 'Create a new task to start planning your work.',
+  in_progress: 'Move tasks here once work starts.',
+  in_review: 'Move tasks here when work is ready for review.',
+  done: 'Move tasks here after work has been completed.',
 };
 
 function SummaryPanel({
@@ -297,6 +314,11 @@ function DraggableTaskCard({
     },
   });
 
+  const dragHandleProps: ButtonHTMLAttributes<HTMLButtonElement> = {
+    ...listeners,
+    ...attributes,
+  };
+
   return (
     <article
       ref={setNodeRef}
@@ -305,13 +327,15 @@ function DraggableTaskCard({
       data-testid="task-card"
       style={{
         transform: CSS.Translate.toString(transform),
-        opacity: isDragging ? 0.5 : 1,
+        opacity: isDragging ? 0.12 : 1,
+        zIndex: isDragging ? 1 : 'auto',
+        position: 'relative',
       }}
     >
       <div className="task-top-row">
         <p className="task-title">{task.title}</p>
-        <button type="button" className="drag-handle" aria-label="Drag task" {...listeners} {...attributes}>
-          Drag
+        <button type="button" className="drag-handle" aria-label="Drag task" {...dragHandleProps}>
+          <span className="drag-grip" aria-hidden="true" />
         </button>
       </div>
 
@@ -356,6 +380,64 @@ function DraggableTaskCard({
         <button type="button" className="text-btn" onClick={() => onEdit(task)}>
           Edit
         </button>
+      </div>
+    </article>
+  );
+}
+
+function DragPreviewTaskCard({
+  task,
+  assignees,
+  labels,
+}: {
+  task: TaskRecord;
+  assignees: TeamMember[];
+  labels: LabelTag[];
+}) {
+  return (
+    <article className="task-card drag-overlay" data-priority={task.priority} data-testid="task-card-overlay">
+      <div className="task-top-row">
+        <p className="task-title">{task.title}</p>
+        <button type="button" className="drag-handle" aria-hidden="true" tabIndex={-1}>
+          <span className="drag-grip" aria-hidden="true" />
+        </button>
+      </div>
+
+      {task.description ? <p className="task-description">{task.description}</p> : null}
+
+      {assignees.length > 0 ? (
+        <div className="assignee-strip">
+          {assignees.map((member) => (
+            <span
+              key={member.id}
+              className="avatar-dot"
+              style={{ backgroundColor: member.avatar_color }}
+              title={member.name}
+            >
+              {member.name.slice(0, 1).toUpperCase()}
+            </span>
+          ))}
+        </div>
+      ) : null}
+
+      {labels.length > 0 ? (
+        <div className="label-strip">
+          {labels.map((label) => (
+            <span key={label.id} className="task-label" style={{ borderColor: `${label.color}66` }}>
+              <span className="mini-avatar" style={{ backgroundColor: label.color }} />
+              {label.name}
+            </span>
+          ))}
+        </div>
+      ) : null}
+
+      <div className="task-meta">
+        <span className={`priority-chip ${task.priority}`}>{task.priority}</span>
+        {task.due_date ? (
+          <time dateTime={task.due_date}>Due {new Date(task.due_date).toLocaleDateString()}</time>
+        ) : (
+          <span>No due date</span>
+        )}
       </div>
     </article>
   );
@@ -413,47 +495,49 @@ function ColumnLane({
         <span className="pill">{tasks.length}</span>
       </div>
 
-      {showLoadingSkeleton ? (
-        <div className="column-stack" role="status" aria-live="polite">
-          <div className="skeleton-task" />
-          <div className="skeleton-task" />
-        </div>
-      ) : null}
+      <div className="column-body">
+        {showLoadingSkeleton ? (
+          <div className="column-stack column-skeleton" role="status" aria-live="polite">
+            <div className="skeleton-task" />
+            <div className="skeleton-task" />
+          </div>
+        ) : null}
 
-      {showErrorState ? (
-        <div className="empty-dropzone error-zone" role="alert">
-          <p>Could not load tasks</p>
-          <small>{error}</small>
-          <button type="button" className="btn ghost retry" onClick={onRetry}>
-            Retry
-          </button>
-        </div>
-      ) : null}
+        {showErrorState ? (
+          <div className="empty-dropzone error-zone" role="alert">
+            <p>Could not load tasks</p>
+            <small>{error}</small>
+            <button type="button" className="btn ghost retry" onClick={onRetry}>
+              Retry
+            </button>
+          </div>
+        ) : null}
 
-      {showEmptyState ? (
-        <div className="empty-dropzone" role="status">
-          <p>{hasActiveFilters ? 'No matching tasks' : 'No tasks yet'}</p>
-          <small>
-            {hasActiveFilters
-              ? 'Try adjusting your filters to broaden results.'
-              : 'Cards will appear here after creation.'}
-          </small>
-        </div>
-      ) : null}
+        {showEmptyState ? (
+          <div className="empty-dropzone" role="status">
+            <p>{hasActiveFilters ? 'No matching tasks' : EMPTY_STATE_TITLE_BY_STATUS[status]}</p>
+            <small>
+              {hasActiveFilters
+                ? 'Try adjusting your filters to broaden results.'
+                : EMPTY_STATE_HELPER_BY_STATUS[status]}
+            </small>
+          </div>
+        ) : null}
 
-      {showTasks ? (
-        <div className="column-stack">
-          {tasks.map((task) => (
-            <DraggableTaskCard
-              key={task.id}
-              task={task}
-              assignees={getTaskMembers(task.id)}
-              labels={getTaskLabels(task.id)}
-              onEdit={onEditTask}
-            />
-          ))}
-        </div>
-      ) : null}
+        {showTasks ? (
+          <div className="column-stack column-task-list" data-testid={`column-scroll-${status}`}>
+            {tasks.map((task) => (
+              <DraggableTaskCard
+                key={task.id}
+                task={task}
+                assignees={getTaskMembers(task.id)}
+                labels={getTaskLabels(task.id)}
+                onEdit={onEditTask}
+              />
+            ))}
+          </div>
+        ) : null}
+      </div>
     </article>
   );
 }
@@ -495,6 +579,7 @@ export function BoardView() {
   const [priorityFilter, setPriorityFilter] = useState('all');
   const [assigneeFilter, setAssigneeFilter] = useState('all');
   const [labelFilter, setLabelFilter] = useState('all');
+  const [activeTaskId, setActiveTaskId] = useState<string | null>(null);
 
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
 
@@ -531,6 +616,14 @@ export function BoardView() {
     priorityFilter !== 'all' ||
     assigneeFilter !== 'all' ||
     labelFilter !== 'all';
+
+  const activeTask = useMemo(() => {
+    if (!activeTaskId) {
+      return null;
+    }
+
+    return tasks.find((task) => task.id === activeTaskId) ?? null;
+  }, [activeTaskId, tasks]);
 
   const addToast = (kind: Toast['kind'], message: string) => {
     const toastId = Date.now() + Math.floor(Math.random() * 1000);
@@ -589,37 +682,49 @@ export function BoardView() {
   };
 
   const handleDragEnd = async (event: DragEndEvent) => {
-    const { active, over } = event;
-    if (!over) {
-      return;
+    try {
+      const { active, over } = event;
+      if (!over) {
+        return;
+      }
+
+      const draggedTaskId = String(active.id);
+      const overId = String(over.id);
+      const currentStatus = taskIdToStatusMap.get(draggedTaskId);
+
+      if (!currentStatus) {
+        return;
+      }
+
+      let nextStatus: TaskStatus | null = null;
+
+      if (overId.startsWith('column:')) {
+        nextStatus = overId.replace('column:', '') as TaskStatus;
+      } else {
+        nextStatus = taskIdToStatusMap.get(overId) ?? null;
+      }
+
+      if (!nextStatus || nextStatus === currentStatus) {
+        return;
+      }
+
+      const moveError = await moveTaskToStatus(draggedTaskId, nextStatus);
+      if (moveError) {
+        addToast('error', moveError);
+      } else {
+        addToast('success', 'Task moved.');
+      }
+    } finally {
+      setActiveTaskId(null);
     }
+  };
 
-    const activeTaskId = String(active.id);
-    const overId = String(over.id);
-    const currentStatus = taskIdToStatusMap.get(activeTaskId);
+  const handleDragStart = (event: DragStartEvent) => {
+    setActiveTaskId(String(event.active.id));
+  };
 
-    if (!currentStatus) {
-      return;
-    }
-
-    let nextStatus: TaskStatus | null = null;
-
-    if (overId.startsWith('column:')) {
-      nextStatus = overId.replace('column:', '') as TaskStatus;
-    } else {
-      nextStatus = taskIdToStatusMap.get(overId) ?? null;
-    }
-
-    if (!nextStatus || nextStatus === currentStatus) {
-      return;
-    }
-
-    const moveError = await moveTaskToStatus(activeTaskId, nextStatus);
-    if (moveError) {
-      addToast('error', moveError);
-    } else {
-      addToast('success', 'Task moved.');
-    }
+  const handleDragCancel = () => {
+    setActiveTaskId(null);
   };
 
   return (
@@ -664,7 +769,13 @@ export function BoardView() {
             labels={labels}
           />
 
-          <DndContext sensors={sensors} onDragEnd={(event) => void handleDragEnd(event)}>
+          <DndContext
+            collisionDetection={pointerWithin}
+            sensors={sensors}
+            onDragStart={handleDragStart}
+            onDragCancel={handleDragCancel}
+            onDragEnd={(event) => void handleDragEnd(event)}
+          >
             <section className="kanban-grid" aria-label="Kanban board">
               {BOARD_COLUMNS.map((column) => (
                 <ColumnLane
@@ -683,6 +794,15 @@ export function BoardView() {
                 />
               ))}
             </section>
+            <DragOverlay zIndex={1400}>
+              {activeTask ? (
+                <DragPreviewTaskCard
+                  task={activeTask}
+                  assignees={getTaskMembers(activeTask.id)}
+                  labels={getTaskLabels(activeTask.id)}
+                />
+              ) : null}
+            </DragOverlay>
           </DndContext>
         </div>
       </main>

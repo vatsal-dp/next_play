@@ -84,6 +84,24 @@ test('blocks create when title is only whitespace', async ({ page }) => {
   await expect(dialog).toBeVisible();
 });
 
+test('blocks create when title is shorter than 3 characters', async ({ page }) => {
+  await gotoBoard(page);
+
+  await page.getByTestId('new-task-button').click();
+  const dialog = page.getByRole('dialog', { name: 'Create task' });
+  await expect(dialog).toBeVisible();
+
+  const titleInput = dialog.getByLabel('Title');
+  const submitButton = dialog.getByRole('button', { name: 'Create task' });
+
+  for (const value of ['a', 'ab']) {
+    await titleInput.fill(value);
+    await submitButton.click();
+    await expect(dialog.getByText('Task title must be at least 3 characters.')).toBeVisible();
+    await expect(dialog).toBeVisible();
+  }
+});
+
 test('supports clearing due date while editing metadata', async ({ page }) => {
   await gotoBoard(page);
 
@@ -109,4 +127,28 @@ test('supports clearing due date while editing metadata', async ({ page }) => {
   await expect(updatedCard.locator('time')).toHaveCount(0);
   await expect(updatedCard).toContainText('No due date');
   await expect(updatedCard).toContainText('high');
+});
+
+test('renders long unbroken titles without horizontal overflow', async ({ page }) => {
+  await gotoBoard(page);
+
+  const longUnbrokenTitle = `L${'o'.repeat(118)}x`;
+  await createTask(page, {
+    title: longUnbrokenTitle,
+    status: 'todo',
+    priority: 'normal',
+  });
+
+  const card = taskInColumn(page, 'todo', longUnbrokenTitle);
+  await expect(card).toBeVisible();
+
+  const titleOverflows = await card.locator('.task-title').evaluate((element) => {
+    return element.scrollWidth > element.clientWidth + 1;
+  });
+  expect(titleOverflows).toBe(false);
+
+  const columnOverflows = await page.getByTestId('column-todo').evaluate((element) => {
+    return element.scrollWidth > element.clientWidth + 1;
+  });
+  expect(columnOverflows).toBe(false);
 });

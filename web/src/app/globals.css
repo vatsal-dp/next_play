@@ -79,6 +79,12 @@ button {
   margin: 0 auto;
   padding: 30px 24px 42px;
   position: relative;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  row-gap: 20px;
+  min-height: 100dvh;
+  height: 100dvh;
+  overflow: hidden;
 }
 
 .ambient-glow {
@@ -96,7 +102,7 @@ button {
   justify-content: space-between;
   align-items: center;
   gap: 18px;
-  margin-bottom: 20px;
+  margin-bottom: 0;
   padding: 16px 18px;
   border-radius: var(--radius-lg);
   border: 1px solid var(--line-soft);
@@ -206,11 +212,17 @@ button {
   display: grid;
   grid-template-columns: minmax(260px, 320px) 1fr;
   gap: 18px;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
 }
 
 .board-main {
   display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
   gap: 12px;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .filters-bar {
@@ -251,10 +263,11 @@ button {
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-1);
   padding: 18px;
-  align-self: start;
-  position: sticky;
-  top: 14px;
-  overflow: hidden;
+  align-self: stretch;
+  position: relative;
+  top: auto;
+  max-height: 100%;
+  overflow: auto;
 }
 
 .sidebar-card::before {
@@ -294,7 +307,7 @@ button {
 
 .sidebar-note {
   margin: 0;
-  color: var(--text-dim);
+  color: #a6bcc3;
   font-size: 0.77rem;
   letter-spacing: 0.02em;
 }
@@ -317,7 +330,7 @@ button {
 
 .team-hint {
   margin: 0;
-  color: var(--text-dim);
+  color: #abc1c8;
   font-size: 0.76rem;
 }
 
@@ -396,7 +409,10 @@ button {
   display: grid;
   grid-template-columns: repeat(4, minmax(210px, 1fr));
   gap: 14px;
-  min-height: 62vh;
+  min-height: 0;
+  height: 100%;
+  align-items: stretch;
+  overflow: hidden;
 }
 
 .column-card {
@@ -411,6 +427,8 @@ button {
   transition: border-color 140ms ease, box-shadow 140ms ease, transform 140ms ease;
   position: relative;
   overflow: hidden;
+  height: 100%;
+  min-height: 0;
 }
 
 .column-card::before {
@@ -450,7 +468,13 @@ button {
   font-size: 0.76rem;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--text-soft);
+  color: #ccdae2;
+}
+
+.column-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
 }
 
 .pill {
@@ -474,6 +498,7 @@ button {
   display: grid;
   place-items: center;
   text-align: center;
+  width: 100%;
 }
 
 .empty-dropzone p {
@@ -484,12 +509,25 @@ button {
 
 .empty-dropzone small {
   margin-top: 4px;
-  color: var(--text-dim);
+  color: #adc0c6;
 }
 
 .column-stack {
   display: grid;
   gap: 10px;
+}
+
+.column-skeleton {
+  width: 100%;
+}
+
+.column-task-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  align-content: start;
+  padding-right: 2px;
+  scrollbar-gutter: stable;
 }
 
 .task-card {
@@ -513,6 +551,14 @@ button {
   border-left-color: var(--success);
 }
 
+.task-card.drag-overlay {
+  box-shadow: 0 16px 34px rgba(0, 0, 0, 0.45);
+}
+
+.task-card.drag-overlay .drag-handle {
+  cursor: grabbing;
+}
+
 .task-top-row {
   display: flex;
   align-items: flex-start;
@@ -522,18 +568,29 @@ button {
 
 .drag-handle {
   background: rgba(11, 17, 26, 0.84);
-  color: var(--accent-soft);
   border: 1px solid rgba(0, 242, 255, 0.24);
   border-radius: var(--radius-sm);
-  padding: 3px 8px;
-  font-size: 0.68rem;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
+  width: 30px;
+  height: 24px;
+  padding: 0;
+  display: inline-grid;
+  place-items: center;
   cursor: grab;
+  flex-shrink: 0;
 }
 
 .drag-handle:active {
   cursor: grabbing;
+}
+
+.drag-grip {
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  background-image: radial-gradient(circle, var(--accent-soft) 1.2px, transparent 1.2px);
+  background-size: 5px 5px;
+  background-position: 0 0;
+  opacity: 0.88;
 }
 
 .task-title {
@@ -541,6 +598,14 @@ button {
   font-size: 0.86rem;
   font-weight: 700;
   letter-spacing: 0.01em;
+  flex: 1;
+  min-width: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .task-description {
@@ -555,7 +620,7 @@ button {
   align-items: center;
   margin-top: 10px;
   font-size: 0.71rem;
-  color: var(--text-dim);
+  color: #aec0c6;
 }
 
 .assignee-strip {
@@ -909,15 +974,55 @@ button {
 
 @media (max-width: 1024px) {
   .app-root {
+    display: block;
+    min-height: 0;
+    height: auto;
+    overflow: visible;
+    row-gap: 0;
     padding-inline: 16px;
+  }
+
+  .app-header {
+    margin-bottom: 20px;
   }
 
   .board-layout {
     grid-template-columns: 1fr;
+    height: auto;
+    min-height: 0;
+    overflow: visible;
+  }
+
+  .board-main {
+    grid-template-rows: auto;
+    min-height: 0;
+    overflow: visible;
+  }
+
+  .kanban-grid {
+    height: auto;
+    min-height: 0;
+    overflow: visible;
+  }
+
+  .column-card {
+    height: auto;
+  }
+
+  .column-body {
+    display: block;
+  }
+
+  .column-task-list {
+    overflow: visible;
+    max-height: none;
+    padding-right: 0;
+    scrollbar-gutter: auto;
   }
 
   .sidebar-card {
     position: static;
+    max-height: none;
   }
 
   .filters-bar {
