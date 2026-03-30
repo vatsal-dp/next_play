@@ -13,6 +13,7 @@
     "test": "vitest run",
     "e2e:check-env": "node ./e2e/check-env.mjs",
     "e2e:check-supabase": "node ./e2e/check-supabase.mjs",
+    "e2e:smoke": "npm run e2e:check-env && npm run e2e:check-supabase && playwright test --project=chromium --grep @smoke",
     "e2e": "npm run e2e:check-env && npm run e2e:check-supabase && playwright test --project=chromium",
     "e2e:ui": "npm run e2e:check-env && npm run e2e:check-supabase && playwright test --ui --project=chromium",
     "e2e:headed": "npm run e2e:check-env && npm run e2e:check-supabase && playwright test --project=chromium --headed",

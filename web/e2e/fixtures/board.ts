@@ -143,6 +143,7 @@ export async function createTask(page: Page, args: CreateTaskArgs): Promise<void
   await page.getByTestId('new-task-button').click();
   const dialog = page.getByRole('dialog', { name: 'Create task' });
   await expect(dialog).toBeVisible();
+  await page.waitForTimeout(50);
 
   await dialog.getByLabel('Title').fill(args.title);
 
@@ -191,6 +192,7 @@ export async function editTask(page: Page, currentTitle: string, args: EditTaskA
 
   const dialog = page.getByRole('dialog', { name: 'Edit task' });
   await expect(dialog).toBeVisible();
+  await page.waitForTimeout(50);
 
   if (args.title !== undefined) {
     await dialog.getByLabel('Title').fill(args.title);

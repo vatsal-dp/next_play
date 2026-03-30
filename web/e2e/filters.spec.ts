@@ -10,7 +10,7 @@ import {
   uniqueName,
 } from './fixtures/board';
 
-test('filters tasks by search, priority, assignee, and label', async ({ page }) => {
+test('@smoke filters tasks by search, priority, assignee, and label', async ({ page }) => {
   await gotoBoard(page);
 
   const memberName = uniqueName('Member');
@@ -48,6 +48,18 @@ test('filters tasks by search, priority, assignee, and label', async ({ page }) 
   await applyFilters(page, { assignee: 'All assignees', label: labelName });
   await expect(taskCardByTitle(page, matchingTitle)).toBeVisible();
   await expect(taskCardByTitle(page, otherTitle)).toHaveCount(0);
+
+  await applyFilters(page, {
+    search: matchingTitle,
+    priority: 'high',
+    assignee: memberName,
+    label: labelName,
+  });
+  await expect(taskCardByTitle(page, matchingTitle)).toBeVisible();
+  await expect(taskCardByTitle(page, otherTitle)).toHaveCount(0);
+
+  await applyFilters(page, { search: uniqueName('NoMatchSearch') });
+  await expect(page.getByText('No matching tasks').first()).toBeVisible();
 
   await resetFilters(page);
   await expect(taskCardByTitle(page, matchingTitle)).toBeVisible();

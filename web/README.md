@@ -63,7 +63,10 @@ npx playwright install chromium
 5. Run E2E:
 ```bash
 npm run e2e
+npm run e2e:smoke
 ```
+`e2e:smoke` runs a fast critical-path subset (`@smoke` tagged tests).  
+Each Playwright test now starts from a fresh anonymous guest context for stronger data isolation.
 
 ## Database schema and policies
 - Full SQL schema: [`docs/schema.sql`](./docs/schema.sql)
